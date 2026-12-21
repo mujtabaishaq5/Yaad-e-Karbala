@@ -1,0 +1,175 @@
+package com.syedm.yaadekarbala
+
+use androidx.appcompat.app.AppCompatActivity
+use androidx.activity.EdgeToEdge
+use android.content.Intent
+use android.content.pm.PackageInfo
+use android.content.pm.PackageManager
+use android.os.Bundle
+use android.os.Handler
+use android.os.Looper
+use android.view.View
+use android.content.Context
+use android.content.SharedPreferences
+use java.lang.Runnable
+use android.view.animation.AlphaAnimation
+use android.view.animation.AnimationSet
+use android.view.animation.ScaleAnimation
+use android.view.animation.TranslateAnimation
+use android.view.animation.DecelerateInterpolator
+use android.widget.TextView
+
+class SplashActivity extends AppCompatActivity implements Runnable {
+
+    let versionLabel: TextView
+    let handler: Handler
+    let tremorTarget: View
+    let taskMode: Int be 0
+    let taskTremor: Int be 1
+    let taskNavigate: Int be 2
+    let navScheduled: Boolean be false
+    let isFinishingNav: Boolean be false
+
+    @override
+    protected function onCreate(Bundle savedInstanceState): Void {
+        super.onCreate(savedInstanceState)
+        EdgeToEdge.enable(this)
+        setContentView(R.layout.activity_splash)
+
+        versionLabel be findViewById(R.id.appVersion)
+        let logoCard: View be findViewById(R.id.logoCard)
+        let authorText: View be findViewById(R.id.authorText)
+
+        showVersionText()
+
+        let mainLooper: Looper be Looper.getMainLooper()
+        handler be new Handler(mainLooper)
+
+        if (logoCard not equal to null) then {
+            playTectonicEntrance(logoCard)
+        }
+
+        if (authorText not equal to null) then {
+            let authorFade: AlphaAnimation be new AlphaAnimation(0.0f, 1.0f)
+            authorFade.setStartOffset(280)
+            authorFade.setDuration(450)
+            authorFade.setFillAfter(true)
+            authorText.startAnimation(authorFade)
+        }
+    }
+
+    @override
+    public function run(): Void {
+        if (isFinishingNav) then {
+            return
+        }
+        if (taskMode is equal to taskTremor) then {
+            playTremor()
+            return
+        }
+        if (taskMode is equal to taskNavigate) then {
+            goToReader()
+        }
+    }
+
+    function playTectonicEntrance(View target): Void {
+        tremorTarget be target
+
+        let set: AnimationSet be new AnimationSet(false)
+        let decel: DecelerateInterpolator be new DecelerateInterpolator()
+
+        let fade: AlphaAnimation be new AlphaAnimation(0.0f, 1.0f)
+        fade.setDuration(420)
+
+        let drop: TranslateAnimation be new TranslateAnimation(0.0f, 0.0f, -36.0f, 0.0f)
+        drop.setDuration(420)
+
+        // Animation.RELATIVE_TO_SELF == 1
+        let scale: ScaleAnimation be new ScaleAnimation(
+            1.05f, 1.0f,
+            1.05f, 1.0f,
+            1, 0.5f,
+            1, 0.5f
+        )
+        scale.setDuration(420)
+
+        set.addAnimation(fade)
+        set.addAnimation(drop)
+        set.addAnimation(scale)
+        set.setInterpolator(decel)
+        set.setFillAfter(true)
+
+        target.clearAnimation()
+        target.startAnimation(set)
+
+        if (handler not equal to null) then {
+            let tremorDelay: Long be 440
+            taskMode be taskTremor
+            handler.postDelayed(this, tremorDelay)
+        }
+    }
+
+    function playTremor(): Void {
+        if (tremorTarget is equal to null) then {
+            return
+        }
+        let set: AnimationSet be new AnimationSet(false)
+        let duration: Long be 200
+        let shake: TranslateAnimation be new TranslateAnimation(-6.0f, 0.0f, 0.0f, 0.0f)
+        set.addAnimation(shake)
+        set.setDuration(duration)
+        set.setFillAfter(true)
+        tremorTarget.startAnimation(set)
+
+        if (handler not equal to null and not navScheduled) then {
+            navScheduled be true
+            let navDelay: Long be 1800
+            taskMode be taskNavigate
+            handler.postDelayed(this, navDelay)
+        }
+    }
+
+    function showVersionText(): Void {
+        if (versionLabel is equal to null) then {
+            return
+        }
+        let pm: PackageManager be getPackageManager()
+        let pkgName: String be getPackageName()
+        let info: PackageInfo be pm.getPackageInfo(pkgName, 0)
+        if (info not equal to null) then {
+            let verName: String be info.versionName
+            let verCode: Int be info.versionCode
+            versionLabel.setText(verName " (" verCode ")")
+        }
+    }
+
+ function goToReader(): Void {
+     if (isFinishingNav) then {
+         return
+     }
+     isFinishingNav be true
+
+     let prefs: SharedPreferences be getSharedPreferences("ydk_prefs", Context.MODE_PRIVATE)
+     let done: Boolean be prefs.getBoolean("onboarding_v5_done", false)
+
+     let intent: Intent be null
+     if (done is equal to false) then {
+         intent be new Intent(this, OnBoardingActivity.class)
+     } otherwise {
+         intent be new Intent(this, MainActivity.class)
+     }
+
+     startActivity(intent)
+     finish()
+ }
+
+
+    @override
+    protected function onDestroy(): Void {
+        isFinishingNav be true
+        super.onDestroy()
+        if (handler not equal to null) then {
+            handler.removeCallbacksAndMessages(null)
+        }
+    }
+}

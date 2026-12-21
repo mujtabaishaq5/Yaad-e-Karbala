@@ -1,0 +1,364 @@
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="20dp"
+    android:layout_marginVertical="16dp"
+    app:cardBackgroundColor="#FFFDF9"
+    app:cardCornerRadius="26dp"
+    app:cardElevation="10dp"
+    app:strokeColor="#EDE3D7"
+    app:strokeWidth="1dp">
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:overScrollMode="ifContentScrolls"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="22dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- Header -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingBottom="14dp">
+
+                <View
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:visibility="invisible" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="یادِ کربلا"
+                        android:textColor="#30241D"
+                        android:textSize="22sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:letterSpacing="0.08"
+                        android:text="READER OPTIONS"
+                        android:textColor="#92765F"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnActionClose"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:contentDescription="Close"
+                    android:insetLeft="0dp"
+                    android:insetTop="0dp"
+                    android:insetRight="0dp"
+                    android:insetBottom="0dp"
+                    android:padding="0dp"
+                    app:backgroundTint="#F2EAE1"
+                    app:cornerRadius="22dp"
+                    app:icon="@drawable/ic_close_24"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="20dp"
+                    app:iconTint="#6E5D4F" />
+
+
+            </LinearLayout>
+
+            <!-- Top Bar Toggle -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnActionToggleTopBar"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:minHeight="48dp"
+                android:paddingVertical="10dp"
+                android:text="اوپری بار چھپائیں"
+                android:textColor="#80502F"
+                android:textDirection="locale"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                app:backgroundTint="#FBF5ED"
+                app:cornerRadius="14dp"
+                app:strokeColor="#E8D7C5"
+                app:strokeWidth="1dp" />
+
+            <!-- Section Label -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:letterSpacing="0.08"
+                android:paddingStart="3dp"
+                android:text="GENERAL"
+                android:textColor="#A18B77"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <!-- Bookmarks Drawer -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnActionBookmarks"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:ellipsize="end"
+                android:gravity="start|center_vertical"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="2"
+                android:minHeight="50dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                android:text="Saved Bookmarks (صفحات)"
+                android:textColor="#35281F"
+                android:textSize="14sp"
+                app:backgroundTint="#F7F0E8"
+                app:cornerRadius="14dp"
+                app:icon="@android:drawable/btn_star_big_on"
+                app:iconGravity="start"
+                app:iconPadding="14dp"
+                app:iconTint="#96613C" />
+
+
+            <!-- Share -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnActionShare"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:ellipsize="end"
+                android:gravity="start|center_vertical"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="2"
+                android:minHeight="50dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                android:text="Share App"
+                android:textColor="#35281F"
+                android:textSize="14sp"
+                app:backgroundTint="#F7F0E8"
+                app:cornerRadius="14dp"
+                app:icon="@android:drawable/ic_menu_share"
+                app:iconGravity="start"
+                app:iconPadding="14dp"
+                app:iconTint="#96613C" />
+
+            <!-- Rate -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnActionRate"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:ellipsize="end"
+                android:gravity="start|center_vertical"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="2"
+                android:minHeight="50dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                android:text="Rate Us"
+                android:textColor="#35281F"
+                android:textSize="14sp"
+                app:backgroundTint="#F7F0E8"
+                app:cornerRadius="14dp"
+                app:icon="@android:drawable/btn_star_big_off"
+                app:iconGravity="start"
+                app:iconPadding="14dp"
+                app:iconTint="#96613C" />
+
+            <!-- Replay Guide -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnActionReplayGuide"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:ellipsize="end"
+                android:gravity="start|center_vertical"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="2"
+                android:minHeight="50dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                android:text="Replay Guide"
+                android:textColor="#35281F"
+                android:textSize="14sp"
+                app:backgroundTint="#F7F0E8"
+                app:cornerRadius="14dp"
+                app:icon="@android:drawable/ic_menu_help"
+                app:iconGravity="start"
+                app:iconPadding="14dp"
+                app:iconTint="#96613C" />
+            <!-- Support / Donate -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnActionDonate"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:ellipsize="end"
+                android:gravity="start|center_vertical"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="2"
+                android:minHeight="50dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                android:text="Support / Donate (تعاون)"
+                android:textColor="#35281F"
+                android:textSize="14sp"
+                app:backgroundTint="#F7F0E8"
+                app:cornerRadius="14dp"
+                app:icon="@android:drawable/ic_menu_send"
+                app:iconGravity="start"
+                app:iconPadding="14dp"
+                app:iconTint="#96613C" />
+
+
+            <!-- Accessibility Section -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#EDE5DC" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="8dp"
+                android:letterSpacing="0.08"
+                android:paddingStart="3dp"
+                android:text="ACCESSIBILITY"
+                android:textColor="#A18B77"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <!-- Low Vision -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnActionLowVision"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:ellipsize="end"
+                android:gravity="start|center_vertical"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="2"
+                android:minHeight="50dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                android:text="Low Vision Mode: OFF"
+                android:textColor="#594331"
+                android:textSize="14sp"
+                app:cornerRadius="14dp"
+                app:icon="@android:drawable/ic_menu_view"
+                app:iconGravity="start"
+                app:iconPadding="14dp"
+                app:iconTint="#96613C"
+                app:strokeColor="#DDCBB8"
+                app:strokeWidth="1dp" />
+
+            <!-- Scale Preset -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnActionLowVisionScale"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:ellipsize="end"
+                android:gravity="start|center_vertical"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="2"
+                android:minHeight="48dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                android:text="Text &amp; UI Scale: 1.25x"
+                android:textColor="#594331"
+                android:textSize="13sp"
+                android:visibility="gone"
+                app:backgroundTint="#F7F0E8"
+                app:cornerRadius="14dp"
+                app:icon="@android:drawable/ic_menu_zoom"
+                app:iconGravity="start"
+                app:iconPadding="14dp"
+                app:iconTint="#96613C" />
+
+            <!-- Language Section -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#EDE5DC" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="8dp"
+                android:letterSpacing="0.08"
+                android:paddingStart="3dp"
+                android:text="PREFERENCES"
+                android:textColor="#A18B77"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <!-- Language -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnActionToggleLang"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="start|center_vertical"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="2"
+                android:minHeight="50dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                android:text="Guide Language: اردو"
+                android:textColor="#80502F"
+                android:textSize="14sp"
+                app:cornerRadius="14dp"
+                app:icon="@android:drawable/ic_menu_sort_alphabetically"
+                app:iconGravity="start"
+                app:iconPadding="14dp"
+                app:iconTint="#96613C"
+                app:strokeColor="#DDCBB8"
+                app:strokeWidth="1dp" />
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+</com.google.android.material.card.MaterialCardView>

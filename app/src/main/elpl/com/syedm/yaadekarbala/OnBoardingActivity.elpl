@@ -1,0 +1,533 @@
+package com.syedm.yaadekarbala
+
+use android.content.Context
+use android.content.Intent
+use android.content.SharedPreferences
+use android.os.Bundle
+use android.view.View
+use android.widget.Button
+use android.widget.LinearLayout
+use android.widget.LinearLayout.LayoutParams
+use android.widget.TextView
+use android.util.TypedValue
+use android.view.GestureDetector
+use android.view.MotionEvent
+use java.lang.Math
+use android.widget.ImageView
+use android.os.Handler
+use java.lang.Runnable
+use android.os.Looper
+use android.widget.ImageView
+use androidx.appcompat.app.AppCompatActivity
+use com.google.android.material.button.MaterialButton
+
+class OnBoardingActivity extends AppCompatActivity implements View.OnClickListener, Runnable {
+
+    let PREFS: String be "ydk_prefs"
+    let READER_PREFS: String be "ydk_reader_prefs"
+    let KEY_DONE: String be "onboarding_v5_done"
+    let KEY_LV_MODE: String be "low_vision_mode"
+    let KEY_LV_LEVEL: String be "low_vision_level"
+    let TOTAL_STEPS: Int be 4
+
+        let slideCard: View
+        let swipeDownX: Float be 0.0f
+        let swipeDownY: Float be 0.0f
+        let swipeTracking: Boolean be false
+        let swipeDragging: Boolean be false
+        let swipeAnimating: Boolean be false
+        let pendingTargetStep: Int be -1
+        let uiHandler: Handler
+
+
+    let lowVisionBar: LinearLayout
+    let ivSlideLogo: ImageView
+
+    let gestureDetector: GestureDetector
+
+
+
+
+    let stepIndex: Int be 0
+    let dotContainer: LinearLayout
+    let btnNext: Button
+    let btnSkip: TextView
+    let btnLowVisionToggle: MaterialButton
+    let btnLowVisionScale: MaterialButton
+    let tvBadge: TextView
+    let tvUrduTitle: TextView
+    let tvTitle: TextView
+    let tvSubtitle: TextView
+
+    let lowVisionMode: Boolean be false
+    let lowVisionLevel: Int be 1
+
+    public function OnBoarding(): Void {
+        stepIndex be 0
+    }
+
+    @override
+    protected function onCreate(Bundle savedInstanceState): Void {
+        super.onCreate(savedInstanceState)
+
+        let prefs: SharedPreferences be getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        let done: Boolean be prefs.getBoolean(KEY_DONE, false)
+        if (done is equal to true) then {
+            goToMain()
+            return
+        }
+
+        setContentView(R.layout.activity_onboarding)
+
+        dotContainer be findViewById(R.id.dotContainer)
+        btnNext be findViewById(R.id.btnNext)
+        btnSkip be findViewById(R.id.btnSkip)
+        btnLowVisionToggle be findViewById(R.id.btnLowVisionToggle)
+        btnLowVisionScale be findViewById(R.id.btnLowVisionScale)
+        tvBadge be findViewById(R.id.tvBadge)
+        tvUrduTitle be findViewById(R.id.tvUrduTitle)
+        tvTitle be findViewById(R.id.tvTitle)
+        tvSubtitle be findViewById(R.id.tvSubtitle)
+        lowVisionBar be findViewById(R.id.lowVisionBar)
+        ivSlideLogo be findViewById(R.id.ivSlideLogo)
+        slideCard be findViewById(R.id.slideCard)
+        uiHandler be new Handler(Looper.getMainLooper())
+
+
+
+
+
+
+        loadLowVisionPrefs()
+
+        if (btnSkip not equal to null) then { btnSkip.setOnClickListener(this) }
+        if (btnNext not equal to null) then { btnNext.setOnClickListener(this) }
+        if (btnLowVisionToggle not equal to null) then { btnLowVisionToggle.setOnClickListener(this) }
+        if (btnLowVisionScale not equal to null) then { btnLowVisionScale.setOnClickListener(this) }
+
+        renderStep(0)
+    }
+
+        @override
+        public function run(): Void {
+            resetCardTransform()
+        }
+
+
+    function loadLowVisionPrefs(): Void {
+        let rPrefs: SharedPreferences be getSharedPreferences(READER_PREFS, Context.MODE_PRIVATE)
+        lowVisionMode be rPrefs.getBoolean(KEY_LV_MODE, false)
+        lowVisionLevel be rPrefs.getInt(KEY_LV_LEVEL, 1)
+        if (lowVisionLevel is less than 1) then {
+            lowVisionLevel be 1
+        }
+    }
+
+    function saveLowVisionPrefs(): Void {
+        let rPrefs: SharedPreferences be getSharedPreferences(READER_PREFS, Context.MODE_PRIVATE)
+        let editor: SharedPreferences$Editor be rPrefs.edit()
+        editor.putBoolean(KEY_LV_MODE, lowVisionMode)
+        editor.putInt(KEY_LV_LEVEL, lowVisionLevel)
+        editor.apply()
+    }
+
+     function syncLowVisionUi(Boolean showControls): Void {
+         if (lowVisionBar not equal to null) then {
+             if (showControls) then {
+                 lowVisionBar.setVisibility(View.VISIBLE)
+             } otherwise {
+                 lowVisionBar.setVisibility(View.GONE)
+             }
+         }
+
+         if (btnLowVisionToggle is equal to null) then {
+             return
+         }
+
+         if (not showControls) then {
+             btnLowVisionToggle.setVisibility(View.GONE)
+             if (btnLowVisionScale not equal to null) then {
+                 btnLowVisionScale.setVisibility(View.GONE)
+             }
+             return
+         }
+
+         btnLowVisionToggle.setVisibility(View.VISIBLE)
+         if (lowVisionMode) then {
+             btnLowVisionToggle.setText("Low Vision Mode: ON")
+             if (btnLowVisionScale not equal to null) then {
+                 btnLowVisionScale.setVisibility(View.VISIBLE)
+                 if (lowVisionLevel is greater than or equal to 2) then {
+                     btnLowVisionScale.setText("Scale: 1.5x (Tap for 1.25x)")
+                 } otherwise {
+                     btnLowVisionScale.setText("Scale: 1.25x (Tap for 1.5x)")
+                 }
+             }
+         } otherwise {
+             btnLowVisionToggle.setText("Low Vision Mode: OFF")
+             if (btnLowVisionScale not equal to null) then {
+                 btnLowVisionScale.setVisibility(View.GONE)
+             }
+         }
+
+         if (tvSubtitle not equal to null) then {
+             let subSize: Float be 15.0f
+             if (lowVisionMode) then {
+                 if (lowVisionLevel is greater than or equal to 2) then {
+                     subSize be 20.0f
+                 } otherwise {
+                     subSize be 18.0f
+                 }
+             }
+             tvSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, subSize)
+         }
+     }
+
+
+       @override
+       public function dispatchTouchEvent(MotionEvent ev): Boolean {
+           if (handleSwipeEvent(ev)) then {
+               return true
+           }
+           return super.dispatchTouchEvent(ev)
+       }
+
+           function handleSwipeEvent(MotionEvent ev): Boolean {
+               if (ev is equal to null or swipeAnimating) then {
+                   return false
+               }
+               let action: Int be ev.getActionMasked()
+
+               if (action is equal to MotionEvent.ACTION_DOWN) then {
+                   if (isTouchOnInteractiveControl(ev)) then {
+                       swipeTracking be false
+                       swipeDragging be false
+                       return false
+                   }
+                   swipeDownX be ev.getRawX()
+                   swipeDownY be ev.getRawY()
+                   swipeTracking be true
+                   swipeDragging be false
+                   return false
+               }
+
+               if (action is equal to MotionEvent.ACTION_MOVE and swipeTracking) then {
+                   let dx: Float be ev.getRawX() subtract swipeDownX
+                   let dy: Float be ev.getRawY() subtract swipeDownY
+                   let absDx: Float be Math.abs(dx)
+                   let absDy: Float be Math.abs(dy)
+
+                   if (not swipeDragging and absDx is greater than 24.0f and absDx is greater than (absDy multiply 1.3f)) then {
+                       swipeDragging be true
+                   }
+
+                   if (swipeDragging and slideCard not equal to null) then {
+                       let clampedDx: Float be dx multiply 0.65f
+                       slideCard.setTranslationX(clampedDx)
+                       let fade: Float be 1.0f subtract (absDx divide 900.0f)
+                       if (fade is less than 0.72f) then {
+                           fade be 0.72f
+                       }
+                       slideCard.setAlpha(fade)
+                   }
+                   return false
+               }
+
+               if (action is equal to MotionEvent.ACTION_UP and swipeTracking) then {
+                   swipeTracking be false
+                   let dx: Float be ev.getRawX() subtract swipeDownX
+                   let dy: Float be ev.getRawY() subtract swipeDownY
+                   let absDx: Float be Math.abs(dx)
+                   let absDy: Float be Math.abs(dy)
+
+                   if (absDx is greater than 120.0f and absDx is greater than (absDy multiply 1.5f)) then {
+                       if (dx is less than 0.0f) then {
+                           let nextIdx: Int be stepIndex add 1
+                           if (nextIdx is less than TOTAL_STEPS) then {
+                               animateStepTransition(nextIdx, 1)
+                           } otherwise {
+                               finishOnboarding()
+                           }
+                       } otherwise {
+                           let prevIdx: Int be stepIndex subtract 1
+                           if (prevIdx is greater than or equal to 0) then {
+                               animateStepTransition(prevIdx, -1)
+                           } otherwise {
+                               snapCardBack()
+                           }
+                       }
+                       return true
+                   }
+
+                   if (swipeDragging) then {
+                       snapCardBack()
+                       return true
+                   }
+               }
+
+               if (action is equal to MotionEvent.ACTION_CANCEL) then {
+                   swipeTracking be false
+                   if (swipeDragging) then {
+                       snapCardBack()
+                   } otherwise {
+                       resetCardTransform()
+                   }
+               }
+               return false
+           }
+
+
+
+    function isTouchOnInteractiveControl(MotionEvent ev): Boolean {
+        if (ev is equal to null) then {
+            return false
+        }
+        let x: Float be ev.getRawX()
+        let y: Float be ev.getRawY()
+
+        if (isPointInView(btnNext, x, y)) then {
+            return true
+        }
+        if (isPointInView(btnSkip, x, y)) then {
+            return true
+        }
+        if (isPointInView(btnLowVisionToggle, x, y)) then {
+            return true
+        }
+        if (isPointInView(btnLowVisionScale, x, y)) then {
+            return true
+        }
+        return false
+    }
+
+    function isPointInView(View target, Float x, Float y): Boolean {
+        if (target is equal to null) then {
+            return false
+        }
+        if (target.getVisibility() not equal to View.VISIBLE) then {
+            return false
+        }
+        Array<Int> loc be [0, 0]
+        target.getLocationOnScreen(loc)
+        let left: Float be (Float) loc[0]
+        let top: Float be (Float) loc[1]
+        let right: Float be left add (Float) target.getWidth()
+        let bottom: Float be top add (Float) target.getHeight()
+        return x is greater than or equal to left and x is less than or equal to right and y is greater than or equal to top and y is less than or equal to bottom
+    }
+
+       function resetCardTransform(): Void {
+           if (slideCard is equal to null) then {
+               return
+           }
+           slideCard.animate().cancel()
+           slideCard.setTranslationX(0.0f)
+           slideCard.setAlpha(1.0f)
+           swipeDragging be false
+           swipeAnimating be false
+           pendingTargetStep be -1
+       }
+
+       function snapCardBack(): Void {
+           swipeDragging be false
+           if (slideCard is equal to null) then {
+               return
+           }
+           swipeAnimating be true
+           slideCard.animate().translationX(0.0f).alpha(1.0f).setDuration(150).start()
+           if (uiHandler not equal to null) then {
+               let delay: Long be 160
+               uiHandler.postDelayed(this, delay)
+           } otherwise {
+               swipeAnimating be false
+           }
+       }
+
+       function animateStepTransition(Int targetStep, Int direction): Void {
+           let lastStep: Int be TOTAL_STEPS subtract 1
+           if (targetStep is less than 0 or targetStep is greater than lastStep) then {
+               snapCardBack()
+               return
+           }
+           if (slideCard is equal to null) then {
+               stepIndex be targetStep
+               renderStep(stepIndex)
+               return
+           }
+
+           swipeDragging be false
+           swipeAnimating be true
+           pendingTargetStep be targetStep
+
+           let widthPx: Float be (Float) slideCard.getWidth()
+           if (widthPx is less than or equal to 0.0f) then {
+               widthPx be 600.0f
+           }
+
+           let exitX: Float be widthPx multiply -1.0f
+           let enterX: Float be widthPx
+           if (direction is less than 0) then {
+               exitX be widthPx
+               enterX be widthPx multiply -1.0f
+           }
+
+           slideCard.animate().translationX(exitX).alpha(0.0f).setDuration(150).start()
+
+           if (uiHandler not equal to null) then {
+               let enterOffset: Float be enterX
+               // If elplc allows local capture, use enterOffset; otherwise use a helper field like pendingEnterX
+               stepIndex be targetStep
+               renderStep(stepIndex)
+               slideCard.setTranslationX(enterOffset)
+               slideCard.animate().translationX(0.0f).alpha(1.0f).setDuration(180).start()
+               swipeAnimating be false
+               pendingTargetStep be -1
+           } otherwise {
+               stepIndex be targetStep
+               renderStep(stepIndex)
+               resetCardTransform()
+           }
+       }
+
+
+
+    function goToNextStep(): Void {
+        let lastStep: Int be TOTAL_STEPS subtract 1
+        if (stepIndex is less than lastStep) then {
+            stepIndex pels 1
+            renderStep(stepIndex)
+        } otherwise {
+            finishOnboarding()
+        }
+    }
+
+    function goToPrevStep(): Void {
+        if (stepIndex is greater than 0) then {
+            stepIndex be stepIndex subtract 1
+            renderStep(stepIndex)
+        }
+    }
+
+
+    @override
+    public function onClick(View v): Void {
+        if (v is equal to btnSkip) then {
+            finishOnboarding()
+            return
+        }
+        if (v is equal to btnLowVisionToggle) then {
+            lowVisionMode be not lowVisionMode
+            saveLowVisionPrefs()
+            syncLowVisionUi(true)
+            return
+        }
+        if (v is equal to btnLowVisionScale) then {
+            if (lowVisionLevel is greater than or equal to 2) then {
+                lowVisionLevel be 1
+            } otherwise {
+                lowVisionLevel be 2
+            }
+            saveLowVisionPrefs()
+            syncLowVisionUi(true)
+            return
+        }
+       if (v is equal to btnNext) then {
+           goToNextStep()
+       }
+
+    }
+
+      function renderStep(Int index): Void {
+          if (index is equal to 0) then {
+              tvBadge.setText("VERSION 5.0")
+              tvUrduTitle.setText("یادِ کربلا")
+              tvTitle.setText("Yaad-e-Karbala has been redesigned")
+              tvSubtitle.setText("A calmer, faster, and cleaner reading experience crafted for you.")
+              btnNext.setText("Next")
+              btnSkip.setVisibility(View.VISIBLE)
+              setSlideEmblem(0)
+              syncLowVisionUi(false)
+          } otherwise {
+              if (index is equal to 1) then {
+                  tvBadge.setText("NEW READER")
+                  tvUrduTitle.setText("آسان مطالعہ")
+                  tvTitle.setText("Built for focused reading")
+                  tvSubtitle.setText("Toggle the top bar, jump with the Index & slider, and open Reader Options in one tap.")
+                  btnNext.setText("Next")
+                  btnSkip.setVisibility(View.VISIBLE)
+                  setSlideEmblem(1)
+                  syncLowVisionUi(false)
+              } otherwise {
+                  if (index is equal to 2) then {
+                      tvBadge.setText("STAY UPDATED")
+                      tvUrduTitle.setText("اطلاعات")
+                      tvTitle.setText("Timely alerts & updates")
+                      tvSubtitle.setText("Receive helpful notifications whenever new updates or reminders arrive.")
+                      btnNext.setText("Next")
+                      btnSkip.setVisibility(View.VISIBLE)
+                      setSlideEmblem(2)
+                      syncLowVisionUi(false)
+                  } otherwise {
+                      tvBadge.setText("LOW VISION")
+                      tvUrduTitle.setText("بڑی تحریر")
+                      tvTitle.setText("Large-print & high-clarity mode")
+                      tvSubtitle.setText("Scale page numbers, controls, and reading comfort to 1.25x or 1.5x.")
+                      btnNext.setText("Get Started")
+                      btnSkip.setVisibility(View.INVISIBLE)
+                      setSlideEmblem(3)
+                      syncLowVisionUi(true)
+                  }
+              }
+          }
+          setupDots(index)
+      }
+
+      function setSlideEmblem(Int index): Void {
+          if (ivSlideLogo is equal to null) then {
+              return
+          }
+          if (index is equal to 3) then {
+              ivSlideLogo.setVisibility(View.VISIBLE)
+              ivSlideLogo.setImageResource(R.drawable.visioncare)
+          } otherwise {
+              ivSlideLogo.setVisibility(View.GONE)
+          }
+      }
+
+
+function setupDots(Int activeIndex): Void {
+    dotContainer.removeAllViews()
+
+    let gap: Int be 14
+
+    let i: Int be 0
+    while (i is less than TOTAL_STEPS) {
+        let dot: ImageView be new ImageView(this)
+        if (i is equal to activeIndex) then {
+            dot.setImageResource(R.drawable.dot_active)
+        } otherwise {
+            dot.setImageResource(R.drawable.dot_inactive)
+        }
+        let params: LinearLayout$LayoutParams be new LinearLayout$LayoutParams(
+            LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+        params.setMarginEnd(gap)
+        dotContainer.addView(dot, params)
+        i pels 1
+    }
+}
+
+    function finishOnboarding(): Void {
+        saveLowVisionPrefs()
+        let prefs: SharedPreferences be getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        let editor: SharedPreferences$Editor be prefs.edit()
+        editor.putBoolean(KEY_DONE, true)
+        editor.apply()
+        goToMain()
+    }
+
+    function goToMain(): Void {
+        let intent: Intent be new Intent(this, MainActivity.class)
+        startActivity(intent)
+        finish()
+    }
+}

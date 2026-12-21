@@ -1,0 +1,634 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootContainer"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F5F1EA">
+
+    <!-- Full-screen PDF reading canvas -->
+    <com.github.barteksc.pdfviewer.PDFView
+        android:id="@+id/pdfView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+
+
+    <!-- Optional warm sepia overlay -->
+    <View
+        android:id="@+id/readingTintOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#1C8C5832"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone" />
+
+    <!-- Floating Top Pill -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/topBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="44dp"
+        app:cardBackgroundColor="#F2FFFFFF"
+        app:cardCornerRadius="28dp"
+        app:cardElevation="6dp"
+        app:strokeColor="#1F000000"
+        app:strokeWidth="1dp">
+
+
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="10dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnIndex"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="14dp"
+                android:text="Index"
+                android:textColor="@color/black"
+                android:textSize="13sp"
+                app:backgroundTint="#26FBC02D"
+                app:cornerRadius="20dp"
+                app:icon="@android:drawable/ic_menu_sort_by_size"
+                app:iconPadding="6dp"
+                app:iconSize="16dp"
+                app:iconTint="#755A1B"
+                app:rippleColor="#33FBC02D" />
+
+
+
+
+            <TextView
+                android:id="@+id/titleText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="یادِ کربلا"
+                android:textColor="#1C1B1A"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/btnTheme"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Switch reading theme"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/readingmode" />
+
+            <ImageButton
+                android:id="@+id/btnMore"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="More options"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/menu" />
+
+
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+    <!-- Floating restore chip (direct child of rootContainer, outside topBar) -->
+    <FrameLayout
+        android:id="@+id/btnShowTopBarChip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="44dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_restore_bar_pill"
+        android:clickable="true"
+        android:elevation="12dp"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
+        android:translationZ="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvShowTopBarLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="8dp"
+            android:text="بار دکھائیں"
+            android:textColor="#FFEB3B"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+
+    <!-- Floating Bottom Navigation Pill -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/bottomBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="28dp"
+        app:cardBackgroundColor="#F2FFFFFF"
+        app:cardCornerRadius="28dp"
+        app:cardElevation="6dp"
+        app:strokeColor="#1F000000"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp">
+
+            <TextView
+                android:id="@+id/pageLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="54dp"
+                android:text="1 / 84"
+                android:textColor="#1C1B1A"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/pageSlider"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:stepSize="1"
+                android:value="1"
+                android:valueFrom="1"
+                android:valueTo="84"
+                app:trackColorActive="#D32F2F"
+                app:trackColorInactive="#40D32F2F"
+                app:thumbColor="#D32F2F"
+                app:haloColor="#33D32F2F" />
+
+
+            <ImageButton
+                android:id="@+id/btnBookmark"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Bookmark page"
+                android:src="@android:drawable/btn_star_big_off" />
+            <ImageButton
+                android:id="@+id/btnOpenBookmarks"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Saved pages"
+                android:src="@drawable/ic_bookmarks_24"
+                app:tint="#7A6858" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- One-time First-Launch ELPL Showcase Card (Hidden by default) -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/elplPromoCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="96dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="#FFFDF9"
+        app:cardCornerRadius="22dp"
+        app:cardElevation="8dp"
+        app:strokeColor="#E6D8C8"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="8dp"
+            android:paddingVertical="12dp">
+
+            <!-- Left Accent Badge -->
+            <!-- ELPL Logo Badge -->
+            <ImageView
+                android:id="@+id/elplPromoBadge"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="10dp"
+                android:adjustViewBounds="true"
+                android:background="@drawable/bg_pill_sand"
+                android:contentDescription="ELPL"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/elpl_logo" />
+
+
+            <!-- Title + Subtitle -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingEnd="8dp">
+
+                <TextView
+                    android:id="@+id/elplPromoTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Written in ELPL"
+                    android:textColor="#2A1F18"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/elplPromoSubtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:text="Built with the ELPL programming language. Interested?"
+                    android:textColor="#6E5D4F"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Crimson-Tinted Visit CTA -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnVisitElpl"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="14dp"
+                android:text="Visit"
+                android:textColor="#9E2A2B"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                app:backgroundTint="#FBE9E9"
+                app:cornerRadius="18dp"
+                app:rippleColor="#33B33A3A"
+                app:strokeColor="#E8BABA"
+                app:strokeWidth="1dp" />
+
+            <!-- Clean Dismiss Button -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDismissElpl"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="2dp"
+                android:contentDescription="Dismiss"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:padding="0dp"
+                app:cornerRadius="18dp"
+                app:icon="@drawable/ic_close_24"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp"
+                app:iconSize="16dp"
+                app:iconTint="#7A6858" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Dim scrim behind left Favourite Nohas drawer -->
+    <View
+        android:id="@+id/drawerScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#80000000"
+        android:clickable="true"
+        android:elevation="26dp"
+        android:focusable="true"
+        android:visibility="gone" />
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/bookmarksDrawer"
+        android:layout_width="304dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:clickable="true"
+        android:focusable="true"
+        android:translationX="-320dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="#FFFDF9"
+        app:cardCornerRadius="0dp"
+        app:cardElevation="28dp"
+        app:strokeColor="#E6D8C8"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingTop="48dp"
+            android:paddingBottom="24dp">
+
+            <!-- Header -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="16dp"
+                android:paddingBottom="12dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="پسندیدہ نوحے"
+                        android:textColor="#2A1F18"
+                        android:textSize="19sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvBookmarksCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="0 saved pages"
+                        android:textColor="#6E5D4F"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCloseDrawer"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="Close bookmarks drawer"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:padding="0dp"
+                    app:cornerRadius="20dp"
+                    app:icon="@drawable/ic_close_24"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="18dp"
+                    app:iconTint="#7A6858" />
+            </LinearLayout>
+
+            <!-- Quick jump to Index (Page 5) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDrawerIndex"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginBottom="10dp"
+                android:text="فہرست · Index (Page 5)"
+                android:textColor="#2A1F18"
+                android:textSize="13sp"
+                app:backgroundTint="#26FBC02D"
+                app:cornerRadius="14dp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginHorizontal="16dp"
+                android:background="#E8DED2" />
+
+            <!-- Empty state -->
+            <TextView
+                android:id="@+id/tvBookmarksEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:paddingHorizontal="20dp"
+                android:paddingVertical="28dp"
+                android:text="No favourite Nohas yet.\nTap ★ on any page while reading to save it here."
+                android:textColor="#6E5D4F"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <!-- Scrollable bookmark rows -->
+            <ScrollView
+                android:id="@+id/bookmarksScroll"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:fillViewport="true"
+                android:paddingHorizontal="12dp"
+                android:paddingTop="8dp">
+
+                <LinearLayout
+                    android:id="@+id/bookmarksListContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- First-Time Reader Guide Overlay (Red / Yellow / Black) -->
+    <FrameLayout
+        android:id="@+id/guideOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#B80D0B0B"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone"
+        android:elevation="24dp"
+        android:translationZ="24dp">
+
+        <View
+            android:id="@+id/guideSpotlight"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:background="@drawable/bg_guide_spotlight_ryb" />
+
+        <ImageView
+            android:id="@+id/guideHand"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:contentDescription="Guide pointer"
+            android:src="@drawable/ic_guide_hand"
+            app:tint="#FFD54F" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/guideCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginBottom="108dp"
+            app:cardBackgroundColor="#B71C1C"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="12dp"
+            app:strokeColor="#FFD54F"
+            app:strokeWidth="2dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:id="@+id/guideStepLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_guide_step_pill_ryb"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="4dp"
+                    android:text="1 / 5"
+                    android:textColor="#FFD54F"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/guideTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Guide"
+                    android:textColor="#FFD54F"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/guideBody"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text=""
+                    android:textColor="#FFF8E1"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:gravity="end"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGuideSkip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:text="Skip"
+                        android:textColor="#FFFFFF"
+                        app:backgroundTint="#141414"
+                        app:cornerRadius="10dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGuideNext"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="8dp"
+                        android:text="Next"
+                        android:textColor="#B71C1C"
+                        android:textStyle="bold"
+                        app:backgroundTint="#FFD54F"
+                        app:cornerRadius="10dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/guideFehristPreview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginHorizontal="28dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="#FFFDF9"
+            app:cardCornerRadius="22dp"
+            app:cardElevation="10dp"
+            app:strokeColor="#E8DED2"
+            app:strokeWidth="1dp">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:id="@+id/fehristTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="10dp"
+                        android:gravity="center"
+                        android:text="فہرست"
+                        android:textColor="#1C1B1A"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/fehristRow1"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="6dp"
+                        android:background="#F6EFE6"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="8dp"
+                        android:text="۱۱   پیش لفظ"
+                        android:textColor="#1C1B1A"
+                        android:textDirection="rtl" />
+
+                    <TextView
+                        android:id="@+id/fehristRow2"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="6dp"
+                        android:background="#F6EFE6"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="8dp"
+                        android:text="۱۵   کربل کا یہ فسانہ مشہور ہے زمن میں"
+                        android:textColor="#1C1B1A"
+                        android:textDirection="rtl" />
+
+                    <TextView
+                        android:id="@+id/fehristRow3"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="#F6EFE6"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="8dp"
+                        android:text="۱۶   ذوالجناح سے کہا بنتِ زہراؓ"
+                        android:textColor="#1C1B1A"
+                        android:textDirection="rtl" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/guideFehristHand"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="end|center_vertical"
+                    android:layout_marginEnd="28dp"
+                    android:layout_marginTop="12dp"
+                    android:contentDescription="Tap hint"
+                    android:elevation="6dp"
+                    android:src="@drawable/ic_guide_hand" />
+            </FrameLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+    </FrameLayout>
+
+
+</FrameLayout>

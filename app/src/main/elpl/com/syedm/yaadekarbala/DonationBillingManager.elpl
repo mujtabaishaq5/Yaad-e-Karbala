@@ -1,0 +1,232 @@
+package com.syedm.yaadekarbala
+
+use android.app.Activity
+use android.content.Context
+use android.content.DialogInterface
+use android.content.SharedPreferences
+use android.util.Log
+use android.widget.Toast
+use com.android.billingclient.api.AcknowledgePurchaseParams
+use com.android.billingclient.api.AcknowledgePurchaseResponseListener
+use com.android.billingclient.api.BillingClient
+use com.android.billingclient.api.BillingClientStateListener
+use com.android.billingclient.api.BillingFlowParams
+use com.android.billingclient.api.BillingFlowParams.ProductDetailsParams
+use com.android.billingclient.api.BillingResult
+use com.android.billingclient.api.PendingPurchasesParams
+use com.android.billingclient.api.ProductDetails
+use com.android.billingclient.api.ProductDetailsResponseListener
+use com.android.billingclient.api.Purchase
+use com.android.billingclient.api.PurchasesResponseListener
+use com.android.billingclient.api.PurchasesUpdatedListener
+use com.android.billingclient.api.QueryProductDetailsParams
+use com.android.billingclient.api.QueryProductDetailsParams.Product
+use com.android.billingclient.api.QueryProductDetailsResult
+use com.android.billingclient.api.QueryPurchasesParams
+use com.google.android.material.dialog.MaterialAlertDialogBuilder
+
+public class DonationBillingManager implements PurchasesUpdatedListener, BillingClientStateListener, ProductDetailsResponseListener, AcknowledgePurchaseResponseListener, PurchasesResponseListener, DialogInterface.OnClickListener {
+
+    let activity: Activity
+    let billingClient: BillingClient
+    let donationProductId: String be "donation_yaadekarbala" // TODO: replace with your Play Console ID
+
+    public function DonationBillingManager(Activity host) {
+        this.activity be host
+    }
+
+    public function startConnection(): Void {
+        if (this.billingClient not equal to null and this.billingClient.isReady()) then {
+            return
+        }
+
+        this.billingClient be BillingClient.newBuilder(this.activity)
+            .enablePendingPurchases(
+                PendingPurchasesParams.newBuilder()
+                    .enableOneTimeProducts()
+                    .build()
+            )
+            .setListener(this)
+            .build()
+
+        this.billingClient.startConnection(this)
+    }
+
+    public function endConnection(): Void {
+        if (this.billingClient not equal to null and this.billingClient.isReady()) then {
+            this.billingClient.endConnection()
+        }
+    }
+
+    // Call this when user taps "Support / Donate" in the More menu
+    public function showDonationPrompt(): Void {
+        let dialog: MaterialAlertDialogBuilder be new MaterialAlertDialogBuilder(this.activity)
+        dialog.setTitle("Support یادِ کربلا ❤️")
+        dialog.setMessage(
+            "Your optional donation helps keep یادِ کربلا free, ad-free, and continuously improved with better reading tools and accessibility features. JazakAllah Khair for your kindness!"
+        )
+        dialog.setPositiveButton("Pay", this)
+        dialog.setNegativeButton("Not Now", null)
+        dialog.show()
+    }
+
+    // Handles the "Pay" button click on the pre-purchase prompt
+    @override
+    public function onClick(DialogInterface dialog, Int which): Void {
+        if (which is equal to DialogInterface.BUTTON_POSITIVE) then {
+            initiateDonation()
+        }
+    }
+
+    public function initiateDonation(): Void {
+        if (this.billingClient is equal to null or not this.billingClient.isReady()) then {
+            Toast.makeText(this.activity, "Connecting to Google Play…", Toast.LENGTH_SHORT).show()
+            startConnection()
+            return
+        }
+
+        List<QueryProductDetailsParams$Product> productList be []
+
+        let product be QueryProductDetailsParams$Product.newBuilder()
+            .setProductId(this.donationProductId)
+            .setProductType("inapp")
+            .build()
+
+        productList.insert(product)
+
+        let params be QueryProductDetailsParams.newBuilder()
+            .setProductList(productList)
+            .build()
+
+        this.billingClient.queryProductDetailsAsync(params, this)
+    }
+
+    @override
+    public function onBillingSetupFinished(BillingResult billingResult): Void {
+        if (billingResult.getResponseCode() is equal to 0) then {
+            Log.d("YDK_Billing", "Billing setup finished successfully")
+            // Safety net: catch any paid-but-unacknowledged purchase so Google Play never auto-refunds it
+            checkUnacknowledgedPurchases()
+        }
+    }
+
+    @override
+    public function onBillingServiceDisconnected(): Void {
+        Log.w("YDK_Billing", "Billing service disconnected, reconnecting…")
+        startConnection()
+    }
+
+    private function checkUnacknowledgedPurchases(): Void {
+        if (this.billingClient is equal to null or not this.billingClient.isReady()) then {
+            return
+        }
+        let params: QueryPurchasesParams be QueryPurchasesParams.newBuilder()
+            .setProductType("inapp")
+            .build()
+        this.billingClient.queryPurchasesAsync(params, this)
+    }
+
+    @override
+    public function onQueryPurchasesResponse(BillingResult billingResult, List<Purchase> purchases): Void {
+        if (billingResult.getResponseCode() is equal to 0 and purchases not equal to null) then {
+            let i: Int be 0
+            let count: Int be purchases.size()
+            while (i is less than count) {
+                let p: Purchase be purchases.get(i)
+                acknowledgeIfNeeded(p)
+                i pels 1
+            }
+        }
+    }
+
+    @override
+    public function onProductDetailsResponse(BillingResult billingResult, QueryProductDetailsResult queryProductDetailsResult): Void {
+        if (billingResult.getResponseCode() is equal to 0 and queryProductDetailsResult not equal to null and queryProductDetailsResult.getProductDetailsList() not equal to null) then {
+            let productDetailsList be queryProductDetailsResult.getProductDetailsList()
+
+            if (productDetailsList.size() is greater than 0) then {
+                let productDetails: ProductDetails be productDetailsList.get(0)
+
+                let detailsParams be BillingFlowParams$ProductDetailsParams.newBuilder()
+                    .setProductDetails(productDetails)
+                    .build()
+
+                List paramsList be []
+                paramsList.insert(detailsParams)
+
+                let flowParams be BillingFlowParams.newBuilder()
+                    .setProductDetailsParamsList(paramsList)
+                    .build()
+
+                this.billingClient.launchBillingFlow(this.activity, flowParams)
+                return
+            }
+        }
+
+        Toast.makeText(this.activity, "Donation option is currently unavailable.", Toast.LENGTH_SHORT).show()
+    }
+
+    @override
+    public function onPurchasesUpdated(BillingResult billingResult, List<Purchase> purchases): Void {
+        let code: Int be billingResult.getResponseCode()
+
+        if (code is equal to 0 and purchases not equal to null and purchases.size() is greater than 0) then {
+            let i: Int be 0
+            let count: Int be purchases.size()
+            while (i is less than count) {
+                let purchase: Purchase be purchases.get(i)
+                acknowledgeIfNeeded(purchase)
+                i pels 1
+            }
+
+            let prefs: SharedPreferences be this.activity.getSharedPreferences("ydk_prefs", Context.MODE_PRIVATE)
+            let editor: SharedPreferences$Editor be prefs.edit()
+            editor.putBoolean("has_donated", true)
+            editor.apply()
+
+            let thanksDialog: MaterialAlertDialogBuilder be new MaterialAlertDialogBuilder(this.activity)
+            thanksDialog.setTitle("Thank You! ❤️")
+            thanksDialog.setMessage("Your support means the world and helps keep یادِ کربلا improving. Alhamdulillah!")
+            thanksDialog.setPositiveButton("OK", null)
+            thanksDialog.show()
+            return
+        }
+
+        // Response code 1 = USER_CANCELED (keep quiet or subtle toast)
+        if (code is equal to 1) then {
+            Toast.makeText(this.activity, "Donation cancelled.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        let errDialog: MaterialAlertDialogBuilder be new MaterialAlertDialogBuilder(this.activity)
+        errDialog.setTitle("Unable to Complete")
+        errDialog.setMessage("The transaction could not be completed at this time. Please try again later.")
+        errDialog.setPositiveButton("OK", null)
+        errDialog.show()
+    }
+
+    private function acknowledgeIfNeeded(Purchase purchase): Void {
+        if (purchase is equal to null) then {
+            return
+        }
+        let state: Int be purchase.getPurchaseState()
+        let alreadyAcked: Boolean be purchase.isAcknowledged()
+        // 1 == Purchase.PurchaseState.PURCHASED (only acknowledge settled purchases, not PENDING=2)
+        if (state is equal to 1 and alreadyAcked is equal to false) then {
+            let acknowledgeParams be AcknowledgePurchaseParams.newBuilder()
+                .setPurchaseToken(purchase.getPurchaseToken())
+                .build()
+            this.billingClient.acknowledgePurchase(acknowledgeParams, this)
+        }
+    }
+
+
+    @override
+    public function onAcknowledgePurchaseResponse(BillingResult billingResult): Void {
+        if (billingResult.getResponseCode() is equal to 0) then {
+            Log.d("YDK_Billing", "Donation successfully acknowledged")
+        } otherwise {
+            Log.w("YDK_Billing", "Acknowledge failed, code=" billingResult.getResponseCode())
+        }
+    }
+}

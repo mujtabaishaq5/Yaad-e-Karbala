@@ -1,0 +1,170 @@
+package com.syedm.yaadekarbala
+
+use android.app.Activity
+use android.app.Dialog
+use android.content.Intent
+use android.graphics.Color
+use android.graphics.drawable.ColorDrawable
+use android.net.Uri
+use android.view.Gravity
+use android.view.View
+use android.view.Window
+use android.view.WindowManager
+use android.widget.TextView
+use com.google.android.material.button.MaterialButton
+use com.google.android.play.core.appupdate.AppUpdateInfo
+use com.google.android.play.core.appupdate.AppUpdateManager
+use com.google.android.play.core.appupdate.AppUpdateManagerFactory
+use com.google.android.play.core.install.model.AppUpdateType
+use com.google.android.play.core.install.model.UpdateAvailability
+use com.google.android.gms.tasks.OnSuccessListener
+use com.google.android.gms.tasks.Task
+
+class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickListener {
+
+    let activity: Activity
+    let manager: AppUpdateManager
+    let latestInfo: AppUpdateInfo
+    let dialog: Dialog
+    let useUrdu: Boolean be true
+    let required: Boolean be false
+    let requestCode: Int be 1001
+
+    let idUpdateNow: Int
+    let idUpdateLater: Int
+
+    function UpdateHelper(Activity host, Boolean urduMode): Void {
+        activity be host
+        useUrdu be urduMode
+        manager be AppUpdateManagerFactory.create(host)
+        idUpdateNow be R.id.btnUpdateNow
+        idUpdateLater be R.id.btnUpdateLater
+    }
+
+    public function checkForUpdates(): Void {
+        if (manager is equal to null) then {
+            return
+        }
+        let task: Task be manager.getAppUpdateInfo()
+        if (task not equal to null) then {
+            task.addOnSuccessListener(this)
+        }
+    }
+
+    public function onSuccess(AppUpdateInfo result): Void {
+        if (result is equal to null) then {
+            return
+        }
+        latestInfo be result
+
+        let availability: Int be result.updateAvailability()
+        if (availability is equal to UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) then {
+            launchPlayUpdate(true)
+            return
+        }
+
+        if (availability is equal to UpdateAvailability.UPDATE_AVAILABLE) then {
+            let immediateAllowed: Boolean be result.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)
+            let flexibleAllowed: Boolean be result.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)
+            let isRequired: Boolean be immediateAllowed and (result.updatePriority() is greater than or equal to 4)
+
+            if (immediateAllowed or flexibleAllowed) then {
+                showUpdateDialog(isRequired)
+            }
+        }
+    }
+
+    public function onClick(View v): Void {
+        let viewId: Int be v.getId()
+        if (viewId is equal to idUpdateLater) then {
+            if (dialog not equal to null) then {
+                dialog.dismiss()
+            }
+            return
+        }
+        if (viewId is equal to idUpdateNow) then {
+            if (required is equal to false and dialog not equal to null) then {
+                dialog.dismiss()
+            }
+            launchPlayUpdate(required)
+        }
+    }
+
+    public function launchPlayUpdate(Boolean isRequired): Void {
+        if (manager is equal to null or latestInfo is equal to null) then {
+            return
+        }
+        if (isRequired and latestInfo.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) then {
+            manager.startUpdateFlowForResult(
+                latestInfo,
+                AppUpdateType.IMMEDIATE,
+                activity,
+                requestCode
+            )
+            return
+        }
+        if (latestInfo.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) then {
+            manager.startUpdateFlowForResult(
+                latestInfo,
+                AppUpdateType.FLEXIBLE,
+                activity,
+                requestCode
+            )
+        }
+    }
+
+
+    public function showUpdateDialog(Boolean isRequired): Void {
+        required be isRequired
+
+        let d: Dialog be new Dialog(activity)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        d.setContentView(R.layout.dialog_app_update)
+        d.setCancelable(not isRequired)
+        dialog be d
+
+        let window: Window be d.getWindow()
+        if (window not equal to null) then {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT))
+            window.setGravity(Gravity.CENTER)
+            window.setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+            window.setDimAmount(0.5f)
+        }
+
+        let badge: TextView be d.findViewById(R.id.updateBadge)
+        let title: TextView be d.findViewById(R.id.updateTitle)
+        let body: TextView be d.findViewById(R.id.updateBody)
+        let btnNow: MaterialButton be d.findViewById(R.id.btnUpdateNow)
+        let btnLater: MaterialButton be d.findViewById(R.id.btnUpdateLater)
+
+        if (badge not equal to null) then {
+            badge.setText(isRequired ? (useUrdu ? "لازمی اپ ڈیٹ" : "Update Required") : (useUrdu ? "نئی اپ ڈیٹ دستیاب ہے" : "Update Available"))
+        }
+        if (title not equal to null) then {
+            title.setText(isRequired ? (useUrdu ? "جاری رکھنے کے لیے اپ ڈیٹ کریں" : "Update Required") : (useUrdu ? "یادِ کربلا اپ ڈیٹ کریں" : "New Version Available"))
+        }
+        if (body not equal to null) then {
+            body.setText(isRequired ? (useUrdu ? "اس ایپ کو استعمال جاری رکھنے کے لیے تازہ ترین ورژن انسٹال کرنا ضروری ہے۔" : "Please install the latest version to continue reading.") : (useUrdu ? "بہتر مطالعہ اور نئی سہولیات کے لیے تازہ ترین ورژن انسٹال کریں۔" : "Update now for a smoother reading experience and the latest improvements."))
+        }
+        if (btnNow not equal to null) then {
+            btnNow.setText(useUrdu ? "ابھی اپ ڈیٹ کریں" : "Update Now")
+            btnNow.setOnClickListener(this)
+        }
+        if (btnLater not equal to null) then {
+            if (isRequired) then {
+                btnLater.setVisibility(View.GONE)
+            } otherwise {
+                btnLater.setVisibility(View.VISIBLE)
+                btnLater.setText(useUrdu ? "بعد میں" : "Later")
+                btnLater.setOnClickListener(this)
+            }
+        }
+
+        d.show()
+    }
+
+
+}

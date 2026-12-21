@@ -1,0 +1,483 @@
+package com.syedm.yaadekarbala
+
+use android.content.SharedPreferences
+use android.view.Gravity
+use android.view.View
+use android.view.animation.AlphaAnimation
+use android.view.animation.Animation
+use android.view.animation.TranslateAnimation
+use android.widget.FrameLayout
+use android.widget.ImageView
+use android.widget.TextView
+use android.widget.FrameLayout.LayoutParams
+use com.google.android.material.button.MaterialButton
+use com.google.android.material.card.MaterialCardView
+
+class GuideController implements View.OnClickListener {
+
+    let activity: MainActivity
+    let overlay: View
+    let spotlight: View
+    let hand: ImageView
+    let fehristHand: ImageView
+    let card: MaterialCardView
+    let stepLabel: TextView
+    let titleView: TextView
+    let bodyView: TextView
+    let btnNext: MaterialButton
+    let btnSkip: MaterialButton
+
+    let fehristPreview: MaterialCardView
+    let fehristTitle: TextView
+    let fehristRow1: TextView
+    let fehristRow2: TextView
+    let fehristRow3: TextView
+
+    let targets: Array<View>
+    let savedListTarget: View
+    let urduTitles: Array<String>
+    let urduBodies: Array<String>
+    let englishTitles: Array<String>
+    let englishBodies: Array<String>
+    let useUrdu: Boolean be true
+    let stepIndex: Int be 0
+    let prefKey: String be "reader_guide_shown"
+    let langPrefKey: String be "reader_guide_urdu"
+
+    function GuideController(MainActivity host, Array<View> targetViews): Void {
+        activity be host
+        targets be targetViews
+
+        overlay be activity.findViewById(R.id.guideOverlay)
+        spotlight be activity.findViewById(R.id.guideSpotlight)
+        hand be activity.findViewById(R.id.guideHand)
+        fehristHand be activity.findViewById(R.id.guideFehristHand)
+        card be activity.findViewById(R.id.guideCard)
+        stepLabel be activity.findViewById(R.id.guideStepLabel)
+        titleView be activity.findViewById(R.id.guideTitle)
+        bodyView be activity.findViewById(R.id.guideBody)
+        btnNext be activity.findViewById(R.id.btnGuideNext)
+        btnSkip be activity.findViewById(R.id.btnGuideSkip)
+        savedListTarget be activity.findViewById(R.id.btnOpenBookmarks)
+
+        fehristPreview be activity.findViewById(R.id.guideFehristPreview)
+        fehristTitle be activity.findViewById(R.id.fehristTitle)
+        fehristRow1 be activity.findViewById(R.id.fehristRow1)
+        fehristRow2 be activity.findViewById(R.id.fehristRow2)
+        fehristRow3 be activity.findViewById(R.id.fehristRow3)
+
+        urduTitles be [
+            "فہرست",
+            "صفحہ سلائیڈر",
+            "بُک مارکس",
+            "مطالعہ کے انداز",
+            "شیئر اور ریٹنگ",
+            "صفحے کے لنکس",
+            "پسندیدہ نوحے"
+        ]
+
+        urduBodies be [
+            "صفحہ 5 پر کتاب کی فہرست پر جانے کے لیے یہاں ٹیپ کریں۔",
+            "تمام صفحات میں تیزی سے آگے پیچھے جانے کے لیے سلائیڈر گھسیٹیں۔",
+            "بعد میں فوراً واپس آنے کے لیے کسی بھی صفحے کو محفوظ کریں۔",
+            "عام، ہلکے سپیا اور نائٹ موڈ کے درمیان تبدیل کریں۔",
+            "یادِ کربلا کو شیئر اور ریٹ کرنے کے لیے مینو کھولیں یا دیگر آپشنز دیکھیں۔",
+            "فہرست میں موجود عنوانات پر ٹیپ کر کے براہِ راست اسی صفحے پر جائیں۔",
+            "محفوظ کیے ہوئے تمام صفحات کی فہرست کھولیں اور ایک ٹیپ سے کسی بھی صفحے پر جائیں۔"
+        ]
+
+        englishTitles be [
+            "Index",
+            "Page Slider",
+            "Bookmarks",
+            "Reading Modes",
+            "Share & Rate",
+            "Page Links",
+            "Saved Pages"
+        ]
+
+        englishBodies be [
+            "Tap here to jump straight to the book index on page 5.",
+            "Drag across the slider to scrub rapidly through all pages.",
+            "Star any page to save it locally for quick return.",
+            "Cycle between normal, warm tint, and night mode.",
+            "Open the menu to share & rate یادِ کربلا or see other options.",
+            "Tap nohas in the list to jump directly to their pages.",
+            "Open your saved pages list and jump to any of them with one tap."
+        ]
+
+        let prefs: SharedPreferences be activity.getSharedPreferences("ydk_prefs", 0)
+        useUrdu be prefs.getBoolean(langPrefKey, true)
+
+        if (btnNext not equal to null) then {
+            btnNext.setOnClickListener(this)
+        }
+        if (btnSkip not equal to null) then {
+            btnSkip.setOnClickListener(this)
+        }
+
+        applyLanguageDirection()
+    }
+
+    @override
+    public function onClick(View v): Void {
+        if (v is equal to null) then {
+            return
+        }
+        let id: Int be v.getId()
+        if (id is equal to R.id.btnGuideNext) then {
+            nextStep()
+            return
+        }
+        if (id is equal to R.id.btnGuideSkip) then {
+            dismiss()
+        }
+    }
+
+    public function setUrduMode(Boolean urdu): Void {
+        useUrdu be urdu
+        let prefs: SharedPreferences be activity.getSharedPreferences("ydk_prefs", 0)
+        let editor: SharedPreferences.Editor be prefs.edit()
+        editor.putBoolean(langPrefKey, useUrdu)
+        editor.apply()
+        applyLanguageDirection()
+        if (overlay not equal to null and overlay.getVisibility() is equal to View.VISIBLE) then {
+            renderStep()
+        }
+    }
+
+    public function toggleLanguage(): Void {
+        setUrduMode(not useUrdu)
+    }
+
+    private function applyLanguageDirection(): Void {
+        if (useUrdu) then {
+            if (titleView not equal to null) then {
+                titleView.setTextDirection(View.TEXT_DIRECTION_RTL)
+                titleView.setGravity(Gravity.END)
+            }
+            if (bodyView not equal to null) then {
+                bodyView.setTextDirection(View.TEXT_DIRECTION_RTL)
+                bodyView.setGravity(Gravity.END)
+            }
+            if (btnSkip not equal to null) then {
+                btnSkip.setText("چھوڑیں")
+            }
+
+            if (fehristTitle not equal to null) then {
+                fehristTitle.setText("فہرست")
+            }
+            if (fehristRow1 not equal to null) then {
+                fehristRow1.setTextDirection(View.TEXT_DIRECTION_RTL)
+                fehristRow1.setText("۱۱   پیش لفظ")
+            }
+            if (fehristRow2 not equal to null) then {
+                fehristRow2.setTextDirection(View.TEXT_DIRECTION_RTL)
+                fehristRow2.setText("۱۵   کربل کا یہ فسانہ مشہور ہے زمن میں")
+            }
+            if (fehristRow3 not equal to null) then {
+                fehristRow3.setTextDirection(View.TEXT_DIRECTION_RTL)
+                fehristRow3.setText("۱۶   ذوالجناح سے کہا بنتِ زہراؓ")
+            }
+
+            if (fehristHand not equal to null) then {
+                let handParams: FrameLayout.LayoutParams be fehristHand.getLayoutParams()
+                if (handParams not equal to null) then {
+                    handParams.gravity be Gravity.END add Gravity.CENTER_VERTICAL
+                    fehristHand.setLayoutParams(handParams)
+                }
+            }
+        } otherwise {
+            if (titleView not equal to null) then {
+                titleView.setTextDirection(View.TEXT_DIRECTION_LTR)
+                titleView.setGravity(Gravity.START)
+            }
+            if (bodyView not equal to null) then {
+                bodyView.setTextDirection(View.TEXT_DIRECTION_LTR)
+                bodyView.setGravity(Gravity.START)
+            }
+            if (btnSkip not equal to null) then {
+                btnSkip.setText("Skip")
+            }
+
+            if (fehristTitle not equal to null) then {
+                fehristTitle.setText("Index")
+            }
+            if (fehristRow1 not equal to null) then {
+                fehristRow1.setTextDirection(View.TEXT_DIRECTION_LTR)
+                fehristRow1.setText("11   Preface")
+            }
+            if (fehristRow2 not equal to null) then {
+                fehristRow2.setTextDirection(View.TEXT_DIRECTION_LTR)
+                fehristRow2.setText("15   Karbal Ka Yeh Fasana")
+            }
+            if (fehristRow3 not equal to null) then {
+                fehristRow3.setTextDirection(View.TEXT_DIRECTION_LTR)
+                fehristRow3.setText("16   Zuljanah Se Kaha")
+            }
+
+            if (fehristHand not equal to null) then {
+                let handParams: FrameLayout.LayoutParams be fehristHand.getLayoutParams()
+                if (handParams not equal to null) then {
+                    handParams.gravity be Gravity.START add Gravity.CENTER_VERTICAL
+                    fehristHand.setLayoutParams(handParams)
+                }
+            }
+        }
+    }
+
+    private function showFehristStep(): Void {
+        if (spotlight not equal to null) then {
+            spotlight.setVisibility(View.GONE)
+        }
+        if (hand not equal to null) then {
+            hand.clearAnimation()
+            hand.setVisibility(View.GONE)
+        }
+
+        if (card not equal to null) then {
+            let cardParams: FrameLayout.LayoutParams be card.getLayoutParams()
+            if (cardParams not equal to null) then {
+                cardParams.gravity be 80 // Gravity.BOTTOM
+                cardParams.topMargin be 0
+                cardParams.bottomMargin be 180
+                card.setLayoutParams(cardParams)
+            }
+        }
+
+        if (fehristPreview not equal to null) then {
+            fehristPreview.setVisibility(View.VISIBLE)
+        }
+        if (fehristRow1 not equal to null) then {
+            fehristRow1.clearAnimation()
+        }
+        if (fehristRow2 not equal to null) then {
+            fehristRow2.clearAnimation()
+        }
+        if (fehristRow3 not equal to null) then {
+            fehristRow3.clearAnimation()
+        }
+
+        let pulse1: AlphaAnimation be new AlphaAnimation(0.45f, 1.0f)
+        pulse1.setDuration(700)
+        pulse1.setRepeatMode(Animation.REVERSE)
+        pulse1.setRepeatCount(Animation.INFINITE)
+
+        let pulse2: AlphaAnimation be new AlphaAnimation(0.45f, 1.0f)
+        pulse2.setDuration(700)
+        pulse2.setStartOffset(220)
+        pulse2.setRepeatMode(Animation.REVERSE)
+        pulse2.setRepeatCount(Animation.INFINITE)
+
+        let pulse3: AlphaAnimation be new AlphaAnimation(0.45f, 1.0f)
+        pulse3.setDuration(700)
+        pulse3.setStartOffset(440)
+        pulse3.setRepeatMode(Animation.REVERSE)
+        pulse3.setRepeatCount(Animation.INFINITE)
+
+        if (fehristRow1 not equal to null) then {
+            fehristRow1.startAnimation(pulse1)
+        }
+        if (fehristRow2 not equal to null) then {
+            fehristRow2.startAnimation(pulse2)
+        }
+        if (fehristRow3 not equal to null) then {
+            fehristRow3.startAnimation(pulse3)
+        }
+
+        if (fehristHand not equal to null) then {
+            fehristHand.clearAnimation()
+            fehristHand.setVisibility(View.VISIBLE)
+
+            let tapBob: TranslateAnimation be new TranslateAnimation(0.0f, 0.0f, 0.0f, -14.0f)
+            let duration: Long be 550
+            tapBob.setDuration(duration)
+            tapBob.setRepeatMode(Animation.REVERSE)
+            tapBob.setRepeatCount(Animation.INFINITE)
+            fehristHand.startAnimation(tapBob)
+        }
+    }
+
+    private function stopFehristAnimation(): Void {
+        if (fehristHand not equal to null) then {
+            fehristHand.clearAnimation()
+            fehristHand.setVisibility(View.GONE)
+        }
+        if (fehristRow1 not equal to null) then {
+            fehristRow1.clearAnimation()
+        }
+        if (fehristRow2 not equal to null) then {
+            fehristRow2.clearAnimation()
+        }
+        if (fehristRow3 not equal to null) then {
+            fehristRow3.clearAnimation()
+        }
+        if (fehristPreview not equal to null) then {
+            fehristPreview.setVisibility(View.GONE)
+        }
+    }
+
+    public function startIfFirstTime(): Void {
+        let prefs: SharedPreferences be activity.getSharedPreferences("ydk_prefs", 0)
+        let shown: Boolean be prefs.getBoolean(prefKey, false)
+        if (shown is equal to false) then {
+            startNow()
+        }
+    }
+
+    public function startNow(): Void {
+        stepIndex be 0
+        if (overlay not equal to null) then {
+            overlay.setVisibility(View.VISIBLE)
+        }
+        renderStep()
+    }
+
+    public function dismiss(): Void {
+        stopFehristAnimation()
+        if (hand not equal to null) then {
+            hand.clearAnimation()
+        }
+        if (overlay not equal to null) then {
+            overlay.setVisibility(View.GONE)
+        }
+
+        let prefs: SharedPreferences be activity.getSharedPreferences("ydk_prefs", 0)
+        let editor: SharedPreferences.Editor be prefs.edit()
+        editor.putBoolean(prefKey, true)
+        editor.apply()
+    }
+
+    public function nextStep(): Void {
+        stepIndex be stepIndex add 1
+        let total: Int be length(urduTitles)
+        if (stepIndex is greater than or equal to total) then {
+            dismiss()
+        } otherwise {
+            renderStep()
+        }
+    }
+
+    private function renderStep(): Void {
+        let stepTitles: Array<String> be useUrdu ? urduTitles : englishTitles
+        let stepBodies: Array<String> be useUrdu ? urduBodies : englishBodies
+
+        let total: Int be length(stepTitles)
+        let humanStep: Int be stepIndex add 1
+
+        if (stepLabel not equal to null) then {
+            stepLabel.setText(humanStep " / " total)
+        }
+        if (titleView not equal to null) then {
+            titleView.setText(stepTitles[stepIndex])
+        }
+        if (bodyView not equal to null) then {
+            bodyView.setText(stepBodies[stepIndex])
+        }
+
+        if (btnNext not equal to null) then {
+            if (humanStep is equal to total) then {
+                btnNext.setText(useUrdu ? "مکمل" : "Done")
+            } otherwise {
+                btnNext.setText(useUrdu ? "آگے" : "Next")
+            }
+        }
+
+        if (stepIndex is equal to 5) then {
+            showFehristStep()
+        } otherwise {
+            stopFehristAnimation()
+            if (spotlight not equal to null) then {
+                spotlight.setVisibility(View.VISIBLE)
+            }
+            if (hand not equal to null) then {
+                hand.setVisibility(View.VISIBLE)
+            }
+            if (stepIndex is equal to 6) then {
+                positionSpotlightAndHand(savedListTarget)
+            } otherwise {
+                let list: Array<View> be targets
+                if (list not equal to null and stepIndex is less than length(list)) then {
+                    positionSpotlightAndHand(list[stepIndex])
+                }
+            }
+        }
+    }
+
+    private function positionSpotlightAndHand(View target): Void {
+        if (target is equal to null or overlay is equal to null) then {
+            return
+        }
+
+        let targetLoc: Array<Int> be [0, 0]
+        let rootLoc: Array<Int> be [0, 0]
+        target.getLocationInWindow(targetLoc)
+        overlay.getLocationInWindow(rootLoc)
+
+        let relX: Int be targetLoc[0] subtract rootLoc[0]
+        let relY: Int be targetLoc[1] subtract rootLoc[1]
+        let pad: Int be 12
+
+        let spotW: Int be target.getWidth() add (pad multiply 2)
+        let spotH: Int be target.getHeight() add (pad multiply 2)
+        if (spotlight not equal to null) then {
+            let spotParams: LayoutParams be new LayoutParams(spotW, spotH)
+            spotParams.leftMargin be relX subtract pad
+            spotParams.topMargin be relY subtract pad
+            spotlight.setLayoutParams(spotParams)
+        }
+
+        let handParams: FrameLayout.LayoutParams be new FrameLayout.LayoutParams(120, 120)
+        let belowY: Int be relY add target.getHeight() add 16
+        if (stepIndex is equal to 1) then {
+            handParams.leftMargin be relX add 16
+            handParams.topMargin be relY add (target.getHeight() divide 2) subtract 24
+        } otherwise {
+            handParams.leftMargin be relX add (target.getWidth() divide 2) subtract 60
+            handParams.topMargin be belowY
+        }
+        if (hand not equal to null) then {
+            hand.setLayoutParams(handParams)
+        }
+
+        if (card not equal to null) then {
+            let cardParams: FrameLayout.LayoutParams be card.getLayoutParams()
+            if (cardParams not equal to null) then {
+                if (relY is greater than 900) then {
+                    cardParams.gravity be 48 // Gravity.TOP
+                    cardParams.topMargin be 220
+                    cardParams.bottomMargin be 0
+                } otherwise {
+                    cardParams.gravity be 80 // Gravity.BOTTOM
+                    cardParams.topMargin be 0
+                    cardParams.bottomMargin be 240
+                }
+                card.setLayoutParams(cardParams)
+            }
+        }
+
+        if (hand not equal to null) then {
+            hand.clearAnimation()
+            let duration: Long be 550
+            if (stepIndex is equal to 1) then {
+                let trackSpan: Int be target.getWidth() subtract 120
+                if (trackSpan is less than 80) then {
+                    trackSpan be 160
+                }
+                let startX: Float be 0.0f
+                let endX: Float be trackSpan
+                let scrub: TranslateAnimation be new TranslateAnimation(startX, endX, 0.0f, 0.0f)
+                scrub.setDuration(1100)
+                scrub.setRepeatMode(Animation.REVERSE)
+                scrub.setRepeatCount(Animation.INFINITE)
+                hand.startAnimation(scrub)
+            } otherwise {
+                let bob: TranslateAnimation be new TranslateAnimation(0.0f, 0.0f, 0.0f, -18.0f)
+                bob.setDuration(duration)
+                bob.setRepeatMode(Animation.REVERSE)
+                bob.setRepeatCount(Animation.INFINITE)
+                hand.startAnimation(bob)
+            }
+        }
+    }
+}

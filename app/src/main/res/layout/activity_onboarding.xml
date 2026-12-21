@@ -1,0 +1,303 @@
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0D0B0B"
+    android:paddingHorizontal="20dp"
+    android:paddingVertical="16dp">
+
+    <!-- Top navigation -->
+    <LinearLayout
+        android:id="@+id/topBar"
+        android:layout_width="0dp"
+        android:layout_height="52dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <!-- Gold progress accent -->
+        <View
+            android:layout_width="34dp"
+            android:layout_height="3dp"
+            android:background="#F2B705"/>
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1"/>
+
+        <!-- Skip -->
+        <TextView
+            android:id="@+id/btnSkip"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_pill_sand"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingHorizontal="20dp"
+            android:text="Skip"
+            android:textColor="#F2D58A"
+            android:textSize="13sp"
+            android:textStyle="bold"/>
+
+    </LinearLayout>
+
+    <!-- Main premium card -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/slideCard"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="12dp"
+        app:cardBackgroundColor="#171112"
+        app:cardCornerRadius="30dp"
+        app:cardElevation="0dp"
+        app:strokeColor="#99721E"
+        app:strokeWidth="1dp"
+        app:layout_constraintTop_toBottomOf="@id/topBar"
+        app:layout_constraintBottom_toTopOf="@id/lowVisionBar"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <!-- Subtle top gold accent -->
+            <View
+                android:id="@+id/cardAccent"
+                android:layout_width="48dp"
+                android:layout_height="3dp"
+                android:background="#F2B705"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"/>
+
+            <!-- Scrollable content for smaller screens -->
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:fillViewport="true"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:scrollbars="none"
+                app:layout_constraintTop_toBottomOf="@id/cardAccent"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="25dp"
+                    android:paddingVertical="26dp">
+
+                    <!-- Small decorative emblem -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="✦"
+                        android:textColor="#D6A62A"
+                        android:textSize="23sp"/>
+
+                    <ImageView
+                        android:id="@+id/ivSlideLogo"
+                        android:layout_width="132dp"
+                        android:layout_height="56dp"
+                        android:layout_marginTop="12dp"
+                        android:adjustViewBounds="true"
+                        android:background="@drawable/bg_pill_sand"
+                        android:contentDescription="Low Vision Mode"
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="8dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/visioncare"
+                        android:visibility="gone" />
+
+
+
+                    <!-- Badge -->
+                    <TextView
+                        android:id="@+id/tvBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="15dp"
+                        android:background="@drawable/bg_pill_sand"
+                        android:letterSpacing="0.10"
+                        android:paddingHorizontal="17dp"
+                        android:paddingVertical="7dp"
+                        android:textColor="#F8D247"
+                        android:textSize="10sp"
+                        android:textStyle="bold"/>
+
+                    <!-- Urdu heading -->
+                    <TextView
+                        android:id="@+id/tvUrduTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="24dp"
+                        android:gravity="center"
+                        android:textColor="#F7D560"
+                        android:textDirection="rtl"
+                        android:textSize="36sp"
+                        android:textStyle="bold"/>
+
+                    <!-- Elegant separator -->
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <View
+                            android:layout_width="27dp"
+                            android:layout_height="1dp"
+                            android:background="#99721E"/>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="11dp"
+                            android:text="✦"
+                            android:textColor="#F2B705"
+                            android:textSize="13sp"/>
+
+                        <View
+                            android:layout_width="27dp"
+                            android:layout_height="1dp"
+                            android:background="#99721E"/>
+
+                    </LinearLayout>
+
+                    <!-- English title -->
+                    <TextView
+                        android:id="@+id/tvTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="22dp"
+                        android:gravity="center"
+                        android:lineSpacingExtra="4dp"
+                        android:textColor="#FFF4E4"
+                        android:textSize="23sp"
+                        android:textStyle="bold"/>
+
+                    <!-- Description -->
+                    <TextView
+                        android:id="@+id/tvSubtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:gravity="center"
+                        android:lineSpacingExtra="6dp"
+                        android:textColor="#C9BDAF"
+                        android:textSize="15sp"/>
+
+                    <!-- Bottom decorative accent -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="24dp"
+                        android:text="✦"
+                        android:textColor="#8B2529"
+                        android:textSize="17sp"/>
+
+                </LinearLayout>
+
+            </ScrollView>
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Anchored accessibility dock (only visible on final step) -->
+    <LinearLayout
+        android:id="@+id/lowVisionBar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:orientation="vertical"
+        app:layout_constraintBottom_toTopOf="@id/bottomBar"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnLowVisionToggle"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="Low Vision Mode: OFF"
+            android:textAllCaps="false"
+            android:textColor="#F2D58A"
+            android:visibility="gone"
+            app:backgroundTint="#171112"
+            app:cornerRadius="16dp"
+            app:strokeColor="#99721E"
+            app:strokeWidth="1dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnLowVisionScale"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="Scale: 1.25x"
+            android:textAllCaps="false"
+            android:textColor="#F7D560"
+            android:visibility="gone"
+            app:backgroundTint="#241914"
+            app:cornerRadius="16dp" />
+
+    </LinearLayout>
+
+    <!-- Bottom navigation -->
+    <LinearLayout
+        android:id="@+id/bottomBar"
+        android:layout_width="0dp"
+        android:layout_height="64dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <!-- Dynamic page indicators -->
+        <LinearLayout
+            android:id="@+id/dotContainer"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"/>
+
+        <!-- Next button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnNext"
+            android:layout_width="wrap_content"
+            android:layout_height="52dp"
+            android:minWidth="116dp"
+            android:paddingHorizontal="25dp"
+            android:text="Next"
+            android:textAllCaps="false"
+            android:textColor="#171112"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            app:backgroundTint="#F2B705"
+            app:cornerRadius="26dp"
+            app:iconTint="#171112"
+            app:rippleColor="#B3191D"
+            app:elevation="2dp"/>
+
+    </LinearLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

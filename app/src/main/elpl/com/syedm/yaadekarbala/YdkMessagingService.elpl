@@ -1,0 +1,99 @@
+package com.syedm.yaadekarbala
+
+use android.app.NotificationChannel
+use android.app.NotificationManager
+use android.app.PendingIntent
+use android.content.Context
+use android.content.Intent
+use android.os.Build
+use android.util.Log
+use androidx.core.app.NotificationCompat
+use androidx.core.app.NotificationCompat$Builder
+use androidx.core.app.NotificationCompat$BigTextStyle
+use com.google.firebase.messaging.FirebaseMessagingService
+use com.google.firebase.messaging.RemoteMessage
+use com.google.firebase.messaging.RemoteMessage$Notification
+
+class YdkMessagingService extends FirebaseMessagingService {
+
+    let channelId: String be "ydk_notifications"
+    let channelName: String be "Alerts"
+    let notifCounter: Int be 1000
+
+    @override
+    public function onNewToken(String token): Void {
+        super.onNewToken(token)
+        let msg: String be "Refreshed token: " token
+        Log.d("YDK_FCM", msg)
+    }
+
+    @override
+    public function onMessageReceived(RemoteMessage message): Void {
+        super.onMessageReceived(message)
+        if (message is equal to null) then {
+            return
+        }
+
+        let notification: RemoteMessage$Notification be message.getNotification()
+        if (notification is equal to null) then {
+            return
+        }
+
+        let title: String be notification.getTitle()
+        let body: String be notification.getBody()
+        if (body is equal to null) then {
+            return
+        }
+
+        ensureChannel()
+        let pendingIntent: PendingIntent be buildPendingIntent()
+        postNotification(title, body, pendingIntent)
+    }
+
+    function ensureChannel(): Void {
+        if (Build.VERSION.SDK_INT is less than 26) then {
+            return
+        }
+        let manager: NotificationManager be getSystemService(Context.NOTIFICATION_SERVICE)
+        if (manager is equal to null) then {
+            return
+        }
+        let channel: NotificationChannel be new NotificationChannel(
+            channelId,
+            channelName,
+            NotificationManager.IMPORTANCE_DEFAULT
+        )
+        manager.createNotificationChannel(channel)
+    }
+
+    function buildPendingIntent(): PendingIntent {
+        let intent: Intent be new Intent(this, MainActivity.class)
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        let flags: Int be PendingIntent.FLAG_UPDATE_CURRENT
+        return PendingIntent.getActivity(this, 0, intent, flags)
+    }
+
+    function postNotification(String title, String body, PendingIntent pendingIntent): Void {
+        let manager: NotificationManager be getSystemService(Context.NOTIFICATION_SERVICE)
+        if (manager is equal to null) then {
+            return
+        }
+
+        let builder: NotificationCompat$Builder be new NotificationCompat$Builder(this, channelId)
+        builder.setSmallIcon(R.mipmap.ic_launcher)
+        if (title not equal to null) then {
+            builder.setContentTitle(title)
+        }
+        builder.setContentText(body)
+
+        let style: NotificationCompat$BigTextStyle be new NotificationCompat$BigTextStyle()
+        style.bigText(body)
+        builder.setStyle(style)
+
+        builder.setAutoCancel(true)
+        builder.setContentIntent(pendingIntent)
+
+        notifCounter pels 1
+        manager.notify(notifCounter, builder.build())
+    }
+}

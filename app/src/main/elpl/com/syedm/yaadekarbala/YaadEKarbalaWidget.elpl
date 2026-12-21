@@ -1,0 +1,81 @@
+package com.syedm.yaadekarbala
+
+use android.app.PendingIntent
+use android.appwidget.AppWidgetManager
+use android.appwidget.AppWidgetProvider
+use android.content.ComponentName
+use android.content.Context
+use android.content.Intent
+use android.content.SharedPreferences
+use android.widget.RemoteViews
+
+public class YaadEKarbalaWidget extends AppWidgetProvider {
+
+    let prefsName: String be "ydk_reader_prefs"
+    let totalPages: Int be 84
+
+    @override
+    public function onUpdate(Context context, AppWidgetManager appWidgetManager, Array<Int> appWidgetIds): Void {
+        let i: Int be 0
+        let count: Int be length(appWidgetIds)
+        while (i is less than count) {
+            let widgetId: Int be appWidgetIds[i]
+            updateOneWidget(context, appWidgetManager, widgetId)
+            i pels 1
+        }
+    }
+
+    private function updateOneWidget(Context context, AppWidgetManager mgr, Int widgetId): Void {
+        let prefs: SharedPreferences be context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        let savedPageIdx: Int be prefs.getInt("last_page", 0)
+        if (savedPageIdx is less than 0) then {
+            savedPageIdx be 0
+        }
+        let humanPage: Int be savedPageIdx add 1
+
+        let bookmarksCount: Int be countBookmarks(prefs)
+
+        let views: RemoteViews be new RemoteViews(context.getPackageName(), R.layout.widget_yaad_e_karbala)
+        views.setTextViewText(R.id.tvWidgetPage, "PAGE " humanPage)
+        views.setTextViewText(R.id.tvWidgetBookmarks, bookmarksCount " SAVED")
+
+        let intent: Intent be new Intent(context, MainActivity.class)
+        intent.putExtra("target_page", savedPageIdx)
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK add Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
+        let flags: Int be PendingIntent.FLAG_UPDATE_CURRENT add PendingIntent.FLAG_IMMUTABLE
+        let pendingIntent: PendingIntent be PendingIntent.getActivity(context, widgetId, intent, flags)
+
+        views.setOnClickPendingIntent(R.id.widgetRoot, pendingIntent)
+        views.setOnClickPendingIntent(R.id.btnWidgetOpen, pendingIntent)
+
+        mgr.updateAppWidget(widgetId, views)
+    }
+
+    private function countBookmarks(SharedPreferences prefs): Int {
+        let total: Int
+        let p: Int
+        while (p is less than totalPages) {
+            if (prefs.getBoolean("bookmark_" p, false)) then {
+                total pels 1
+            }
+            p pels 1
+        }
+        return total
+    }
+
+    public static function refreshAll(Context context): Void {
+        let mgr: AppWidgetManager be AppWidgetManager.getInstance(context)
+        if (mgr is equal to null) then {
+            return
+        }
+        let cn: ComponentName be new ComponentName(context, YaadEKarbalaWidget.class)
+        let ids: Array<Int> be mgr.getAppWidgetIds(cn)
+        if (ids not equal to null and length(ids) is greater than 0) then {
+            let intent: Intent be new Intent(context, YaadEKarbalaWidget.class)
+            intent.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+            intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+            context.sendBroadcast(intent)
+        }
+    }
+}

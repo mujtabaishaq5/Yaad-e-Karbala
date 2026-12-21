@@ -1,0 +1,844 @@
+package com.syedm.yaadekarbala
+
+use androidx.appcompat.app.AppCompatActivity
+use androidx.activity.EdgeToEdge
+use android.content.Context
+use android.content.SharedPreferences
+use android.os.Bundle
+use android.view.View
+use android.widget.FrameLayout
+use android.widget.TextView
+use android.widget.ImageButton
+use android.R.drawable
+use com.google.android.material.card.MaterialCardView
+use com.google.android.material.button.MaterialButton
+use com.google.android.material.slider.Slider
+use com.github.barteksc.pdfviewer.PDFView
+use com.github.barteksc.pdfviewer.listener.OnPageChangeListener
+use com.github.barteksc.pdfviewer.link.DefaultLinkHandler
+use com.github.barteksc.pdfviewer.util.FitPolicy
+use android.content.ActivityNotFoundException
+use android.app.Dialog
+use android.widget.Toast
+use android.util.Log
+use android.util.TypedValue
+use android.view.MotionEvent
+use java.lang.Math
+use android.graphics.Color
+use android.graphics.drawable.ColorDrawable
+use android.view.Gravity
+use android.view.Window
+use android.view.WindowManager
+use android.content.Intent
+use android.net.Uri
+
+public class MainActivity extends AppCompatActivity implements View.OnClickListener, Slider.OnChangeListener, OnPageChangeListener {
+
+    let pdfView: PDFView
+    let pageRenderer: PageNumberRenderer
+    let topBar: MaterialCardView
+    let bottomBar: MaterialCardView
+    let tintOverlay: View
+    let pageLabel: TextView
+    let pageSlider: Slider
+    let btnIndex: MaterialButton
+    let btnTheme: ImageButton
+    let btnBookmark: ImageButton
+    let btnMore: ImageButton
+    let guideController: GuideController
+    let moreDialog: Dialog
+
+    let bookmarksController: BookmarksDrawerController
+
+    let donationBilling: DonationBillingManager
+
+
+
+    let lowVisionMode: Boolean be false
+    let lowVisionLevel: Int be 0
+    let prefLowVisionMode: String be "low_vision_mode"
+    let prefLowVisionLevel: String be "low_vision_level"
+    let prefGuideShown: String be "guide_v5_shown"
+
+
+
+    let topBarTouchStartX: Float be 0.0f
+    let topBarTouchStartY: Float be 0.0f
+    let topBarSwipeTracking: Boolean be false
+    let topBarSwipeTriggered: Boolean be false
+
+    let update: UpdateHelper
+
+    let currentPage: Int be 0
+    let totalPages: Int be 84
+    let nightMode: Boolean be false
+    let sepiaMode: Boolean be false
+    let chromeShown: Boolean be true
+    let btnShowTopBarChip: FrameLayout
+    let topBarHidden: Boolean be false
+    let prefTopBarHidden: String be "top_bar_hidden"
+
+    let elplPromoCard: MaterialCardView
+    let btnVisitElpl: MaterialButton
+    let btnDismissElpl: MaterialButton
+    let elplUrl: String be "https://elpl-d8625.web.app/"
+    let prefElplShown: String be "elpl_first_launch_shown"
+
+    let extraTargetPage: String be "target_page"
+    let pendingWidgetPage: Int be -1
+
+
+    @override
+    protected function onCreate(Bundle savedInstanceState): Void {
+        super.onCreate(savedInstanceState)
+        // First run: send the user through onboarding before the reader.
+                let startupPrefs: SharedPreferences be getSharedPreferences("ydk_prefs", Context.MODE_PRIVATE)
+                let onboardingDone: Boolean be startupPrefs.getBoolean("onboarding_v5_done", false)
+                if (onboardingDone is equal to false) then {
+                    let onboardingIntent: Intent be new Intent(this, OnBoardingActivity.class)
+                    startActivity(onboardingIntent)
+                    finish()
+                    return
+                }
+
+        EdgeToEdge.enable(this)
+        setContentView(R.layout.activity_main)
+
+        donationBilling be new DonationBillingManager(this)
+        donationBilling.startConnection()
+
+
+        pdfView be findViewById(R.id.pdfView)
+        topBar be findViewById(R.id.topBar)
+        bottomBar be findViewById(R.id.bottomBar)
+        tintOverlay be findViewById(R.id.readingTintOverlay)
+        pageLabel be findViewById(R.id.pageLabel)
+        pageSlider be findViewById(R.id.pageSlider)
+        btnIndex be findViewById(R.id.btnIndex)
+        btnTheme be findViewById(R.id.btnTheme)
+        btnBookmark be findViewById(R.id.btnBookmark)
+
+        wireControls()
+
+        btnShowTopBarChip be findViewById(R.id.btnShowTopBarChip)
+        if (btnShowTopBarChip not equal to null) then {
+            btnShowTopBarChip.setOnClickListener(this)
+        }
+
+             let prefs: SharedPreferences be openPrefs()
+             topBarHidden be prefs.getBoolean(prefTopBarHidden, false)
+             applyTopBarVisibility(topBarHidden, false)
+
+             lowVisionMode be prefs.getBoolean(prefLowVisionMode, false)
+             lowVisionLevel be prefs.getInt(prefLowVisionLevel, 1)
+             applyLowVisionMode()
+
+             setupElplFirstLaunchPromo()
+             openReader("ydk.pdf", getSavedLastPage())
+
+             let intent: Intent be getIntent()
+             if (intent not equal to null) then {
+                 let widgetPage: Int be intent.getIntExtra(extraTargetPage, -1)
+                 if (widgetPage is greater than or equal to 0) then {
+                     pendingWidgetPage be widgetPage
+                 }
+             }
+
+
+bookmarksController be new BookmarksDrawerController(this, totalPages)
+bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
+
+             let promoVisible: Boolean be false
+             if (elplPromoCard not equal to null and elplPromoCard.getVisibility() is equal to View.VISIBLE) then {
+                 promoVisible be true
+             }
+
+             let guideShown: Boolean be prefs.getBoolean(prefGuideShown, false)
+             if (not guideShown and not promoVisible and guideController not equal to null) then {
+                 let editor: SharedPreferences$Editor be prefs.edit()
+                 editor.putBoolean(prefGuideShown, true)
+                 editor.apply()
+                 guideController.startNow()
+             }
+
+
+        let urduMode: Boolean be true
+        if (guideController not equal to null) then {
+            urduMode be guideController.useUrdu
+        }
+        update be new UpdateHelper(this, urduMode)
+        update.checkForUpdates()
+    }
+
+    @override
+    protected function onResume(): Void {
+        super.onResume()
+        if (update not equal to null) then {
+            update.checkForUpdates()
+        }
+    }
+
+    function isTouchOnTopBar(MotionEvent ev): Boolean {
+        if (topBar is equal to null or ev is equal to null) then {
+            return false
+        }
+        if (topBar.getVisibility() not equal to View.VISIBLE) then {
+            return false
+        }
+        Array<Int> loc be [0, 0]
+        topBar.getLocationOnScreen(loc)
+        let left: Float be (Float) loc[0]
+        let top: Float be (Float) loc[1]
+        let right: Float be left add (Float) topBar.getWidth()
+        let bottom: Float be top add (Float) topBar.getHeight()
+
+        let x: Float be ev.getRawX()
+        let y: Float be ev.getRawY()
+        return x is greater than or equal to left and x is less than or equal to right and y is greater than or equal to top and y is less than or equal to bottom
+    }
+
+    @override
+    public function dispatchTouchEvent(MotionEvent ev): Boolean {
+    if (bookmarksController not equal to null and bookmarksController.isOpen) then {
+        return super.dispatchTouchEvent(ev)
+    }
+
+        if (ev not equal to null) then {
+            let action: Int be ev.getActionMasked()
+
+            if (action is equal to MotionEvent.ACTION_DOWN) then {
+                topBarSwipeTracking be isTouchOnTopBar(ev)
+                topBarSwipeTriggered be false
+                if (topBarSwipeTracking) then {
+                    topBarTouchStartX be ev.getRawX()
+                    topBarTouchStartY be ev.getRawY()
+                }
+            } otherwise if (action is equal to MotionEvent.ACTION_MOVE and topBarSwipeTracking) then {
+                let deltaX: Float be ev.getRawX() subtract topBarTouchStartX
+                let deltaY: Float be Math.abs(ev.getRawY() subtract topBarTouchStartY)
+                if (not topBarSwipeTriggered and deltaX is less than -80.0f and deltaY is less than 65.0f) then {
+                    Log.d("YDK_SWIPE", "HIDE triggered dx=" deltaX)
+                    topBarSwipeTriggered be true
+                    topBarSwipeTracking be false
+                    applyTopBarVisibility(true, true)
+
+                    let cancelEv: MotionEvent be MotionEvent.obtain(ev)
+                    cancelEv.setAction(MotionEvent.ACTION_CANCEL)
+                    super.dispatchTouchEvent(cancelEv)
+                    cancelEv.recycle()
+                    return true
+                }
+            } otherwise if (action is equal to MotionEvent.ACTION_UP or action is equal to MotionEvent.ACTION_CANCEL) then {
+                let wasSwiped: Boolean be topBarSwipeTriggered
+                topBarSwipeTracking be false
+                topBarSwipeTriggered be false
+                if (wasSwiped) then {
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    @override
+    protected function onNewIntent(Intent intent): Void {
+        super.onNewIntent(intent)
+        if (intent is equal to null) then {
+            return
+        }
+        setIntent(intent)
+        let widgetPage: Int be intent.getIntExtra(extraTargetPage, -1)
+        if (widgetPage is greater than or equal to 0) then {
+            jumpToBookmarkedPage(widgetPage)
+        }
+    }
+
+
+
+    function openReader(String assetFile, Int startPage): Void {
+        let linkHandler: DefaultLinkHandler be new DefaultLinkHandler(pdfView)
+            pageRenderer be new PageNumberRenderer(this, pdfView, nightMode, lowVisionMode, lowVisionLevel)
+
+                if (nightMode) then {
+                    applyThemeButtonDrawable(2)
+                } otherwise if (sepiaMode) then {
+                    applyThemeButtonDrawable(1)
+                } otherwise {
+                    applyThemeButtonDrawable(0)
+                }
+
+
+        pdfView.fromAsset(assetFile)
+            .defaultPage(startPage)
+            .enableSwipe(true)
+            .swipeHorizontal(false)
+            .pageSnap(true)
+            .pageFling(true)
+            .spacing(10)
+            .nightMode(nightMode)
+            .enableAnnotationRendering(false)
+            .enableAntialiasing(true)
+            .linkHandler(linkHandler)
+            .onPageChange(this)
+            .onDraw(pageRenderer)
+            .pageFitPolicy(FitPolicy.WIDTH)
+            .load()
+
+        updatePageUi(startPage)
+    }
+
+    function applyTopBarVisibility(Boolean hidden, Boolean persist): Void {
+        topBarHidden be hidden
+
+        if (topBar not equal to null) then {
+            if (hidden) then {
+                topBar.setVisibility(View.GONE)
+            } otherwise if (chromeShown) then {
+                topBar.setVisibility(View.VISIBLE)
+            }
+        }
+
+        if (btnShowTopBarChip not equal to null) then {
+            if (hidden and chromeShown) then {
+                btnShowTopBarChip.setVisibility(View.VISIBLE)
+            } otherwise {
+                btnShowTopBarChip.setVisibility(View.GONE)
+            }
+        }
+
+        if (persist) then {
+            let prefs: SharedPreferences be openPrefs()
+            let editor: SharedPreferences$Editor be prefs.edit()
+            editor.putBoolean(prefTopBarHidden, hidden)
+            editor.apply()
+        }
+    }
+
+    public function toggleTopBar(): Void {
+        applyTopBarVisibility(not topBarHidden, true)
+    }
+
+    function setupElplFirstLaunchPromo(): Void {
+        elplPromoCard be findViewById(R.id.elplPromoCard)
+        btnVisitElpl be findViewById(R.id.btnVisitElpl)
+        btnDismissElpl be findViewById(R.id.btnDismissElpl)
+
+        let prefs: SharedPreferences be getSharedPreferences("ydk_prefs", 0)
+        let alreadyShown: Boolean be prefs.getBoolean(prefElplShown, false)
+
+        if (alreadyShown is equal to false) then {
+            if (elplPromoCard not equal to null) then {
+                elplPromoCard.setVisibility(View.VISIBLE)
+            }
+            let editor: SharedPreferences.Editor be prefs.edit()
+            editor.putBoolean(prefElplShown, true)
+            editor.apply()
+        } otherwise {
+            if (elplPromoCard not equal to null) then {
+                elplPromoCard.setVisibility(View.GONE)
+            }
+        }
+
+        if (btnVisitElpl not equal to null) then {
+            btnVisitElpl.setOnClickListener(this)
+        }
+        if (btnDismissElpl not equal to null) then {
+            btnDismissElpl.setOnClickListener(this)
+        }
+    }
+
+      function maybeStartFirstGuideAfterPromo(): Void {
+          let prefs: SharedPreferences be openPrefs()
+          let guideShown: Boolean be prefs.getBoolean(prefGuideShown, false)
+          if (not guideShown and guideController not equal to null) then {
+              let editor: SharedPreferences$Editor be prefs.edit()
+              editor.putBoolean(prefGuideShown, true)
+              editor.apply()
+              guideController.startNow()
+          }
+      }
+
+      public function openElplWebsite(): Void {
+          hideElplPromo()
+          maybeStartFirstGuideAfterPromo()
+          let uri: Uri be Uri.parse(elplUrl)
+          let intent: Intent be new Intent(Intent.ACTION_VIEW, uri)
+          startActivity(intent)
+      }
+
+        public function hideElplPromo(): Void {
+            if (elplPromoCard not equal to null) then {
+                elplPromoCard.setVisibility(View.GONE)
+            }
+            let promoPrefs: SharedPreferences be getSharedPreferences("ydk_prefs", 0)
+            let promoEditor: SharedPreferences$Editor be promoPrefs.edit()
+            promoEditor.putBoolean(prefElplShown, true)
+            promoEditor.apply()
+            maybeStartFirstGuideAfterPromo()
+        }
+
+
+    @override
+    public function onPageChanged(Int page, Int pageCount): Void {
+        currentPage be page
+        totalPages be pageCount
+        saveLastPage(page)
+        updatePageUi(page)
+    }
+
+    @override
+    public function onValueChange(Slider slider, Float value, Boolean fromUser): Void {
+        if (fromUser) then {
+            let rawPage be (Int) value
+            let pageIndex be rawPage subtract 1
+            if (pageIndex is greater than or equal to 0 and pageIndex is less than totalPages) then {
+                pdfView.jumpTo(pageIndex, true)
+                onPageChanged(pageIndex, totalPages)
+            }
+        }
+    }
+
+    function wireControls(): Void {
+        btnIndex.setOnClickListener(this)
+        btnTheme.setOnClickListener(this)
+        btnBookmark.setOnClickListener(this)
+
+        btnMore be findViewById(R.id.btnMore)
+        if (btnMore not equal to null) then {
+            btnMore.setOnClickListener(this)
+        }
+                let btnOpenBookmarks: ImageButton be findViewById(R.id.btnOpenBookmarks)
+                if (btnOpenBookmarks not equal to null) then {
+                    btnOpenBookmarks.setOnClickListener(this)
+                }
+
+        let firstTarget: View be (View) btnIndex
+        Array<View> guideTargets be [firstTarget, pageSlider, btnBookmark, btnTheme, btnMore]
+        guideController be new GuideController(this, guideTargets)
+
+        pageSlider.addOnChangeListener(this)
+    }
+
+    function applyThemeButtonDrawable(Int mode): Void {
+        if (btnTheme is equal to null) then {
+            return
+        }
+        if (mode is equal to 1) then {
+            btnTheme.setImageResource(R.drawable.readingsepia)
+            return
+        }
+        if (mode is equal to 2) then {
+            btnTheme.setImageResource(R.drawable.readingdark)
+            return
+        }
+        btnTheme.setImageResource(R.drawable.readingmode)
+    }
+
+
+    public function showMoreMenu(): Void {
+        let dialog: Dialog be new Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.sheet_more_options)
+        moreDialog be dialog
+
+        let btnDonate: MaterialButton be dialog.findViewById(R.id.btnActionDonate)
+        if (btnDonate not equal to null) then { btnDonate.setOnClickListener(this) }
+
+
+        let window: Window be dialog.getWindow()
+        if (window not equal to null) then {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT))
+            window.setGravity(Gravity.CENTER)
+            window.setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+            window.setDimAmount(0.45f)
+        }
+
+
+        let btnLowVision: MaterialButton be dialog.findViewById(R.id.btnActionLowVision)
+        let btnLowVisionScale: MaterialButton be dialog.findViewById(R.id.btnActionLowVisionScale)
+
+        if (btnLowVision not equal to null) then {
+            if (lowVisionMode) then {
+                btnLowVision.setText("Low Vision Mode: ON (Tap to Disable)")
+            } otherwise {
+                btnLowVision.setText("Low Vision Mode: OFF (Tap to Enable)")
+            }
+            btnLowVision.setOnClickListener(this)
+        }
+
+        if (btnLowVisionScale not equal to null) then {
+            if (lowVisionMode) then {
+                btnLowVisionScale.setVisibility(View.VISIBLE)
+            } otherwise {
+                btnLowVisionScale.setVisibility(View.GONE)
+            }
+            if (lowVisionLevel is greater than or equal to 2) then {
+                btnLowVisionScale.setText("Scale: 1.5x (Tap for 1.25x)")
+            } otherwise {
+                btnLowVisionScale.setText("Scale: 1.25x (Tap for 1.5x)")
+            }
+            btnLowVisionScale.setOnClickListener(this)
+        }
+
+
+        let btnTopBar: MaterialButton be dialog.findViewById(R.id.btnActionToggleTopBar)
+        if (btnTopBar not equal to null) then {
+            if (topBarHidden) then {
+                btnTopBar.setText("اوپری بار دکھائیں (Show Top Bar)")
+            } otherwise {
+                btnTopBar.setText("اوپری بار چھپائیں (Hide Top Bar)")
+            }
+            btnTopBar.setOnClickListener(this)
+        }
+
+        let btnClose: MaterialButton be dialog.findViewById(R.id.btnActionClose)
+        let btnShare: MaterialButton be dialog.findViewById(R.id.btnActionShare)
+        let btnRate: MaterialButton be dialog.findViewById(R.id.btnActionRate)
+        let btnReplay: MaterialButton be dialog.findViewById(R.id.btnActionReplayGuide)
+        let btnLang: MaterialButton be dialog.findViewById(R.id.btnActionToggleLang)
+
+        if (guideController not equal to null and btnLang not equal to null) then {
+            if (guideController.useUrdu) then {
+                btnLang.setText("Guide Language: اردو (Tap for English)")
+            } otherwise {
+                btnLang.setText("Guide Language: English (Tap for اردو)")
+            }
+        }
+
+        let btnBookmarks: MaterialButton be dialog.findViewById(R.id.btnActionBookmarks)
+        if (btnBookmarks not equal to null) then { btnBookmarks.setOnClickListener(this) }
+
+
+        if (btnClose not equal to null) then { btnClose.setOnClickListener(this) }
+        if (btnShare not equal to null) then { btnShare.setOnClickListener(this) }
+        if (btnRate not equal to null) then { btnRate.setOnClickListener(this) }
+        if (btnReplay not equal to null) then { btnReplay.setOnClickListener(this) }
+        if (btnLang not equal to null) then { btnLang.setOnClickListener(this) }
+
+        dialog.show()
+    }
+
+    function dismissMoreDialog(): Void {
+        if (moreDialog not equal to null) then {
+            moreDialog.dismiss()
+        }
+    }
+
+    @override
+    public function onClick(View v): Void {
+        let id: Int be v.getId()
+
+         let actionLowVisionId: Int be R.id.btnActionLowVision
+        let actionLowVisionScaleId: Int be R.id.btnActionLowVisionScale
+
+        let actionDonateId: Int be R.id.btnActionDonate
+
+
+    let drawerScrimId: Int be R.id.drawerScrim
+    let closedrawerId: Int be R.id.btnCloseDrawer
+    let drawerIndexId: Int be R.id.btnDrawerIndex
+          let actionBookmarksId: Int be R.id.btnActionBookmarks
+        let actionTopBarId: Int be R.id.btnActionToggleTopBar
+        let showTopBarChipId: Int be R.id.btnShowTopBarChip
+        let indexId: Int be R.id.btnIndex
+        let themeId: Int be R.id.btnTheme
+        let bookmarkId: Int be R.id.btnBookmark
+                let openBookmarksId: Int be R.id.btnOpenBookmarks
+        let moreId: Int be R.id.btnMore
+        let visitElplId: Int be R.id.btnVisitElpl
+        let dismissElplId: Int be R.id.btnDismissElpl
+        let actionCloseId: Int be R.id.btnActionClose
+        let actionShareId: Int be R.id.btnActionShare
+        let actionRateId: Int be R.id.btnActionRate
+        let actionReplayId: Int be R.id.btnActionReplayGuide
+        let actionLangId: Int be R.id.btnActionToggleLang
+
+        if (bookmarksController not equal to null and bookmarksController.handleRowClick(v)) then {
+            return
+        }
+
+
+        switch (id) {
+            case indexId =>
+                jumpToIndex()
+            case themeId =>
+                toggleTheme()
+            case bookmarkId =>
+                toggleBookmark()
+             case openBookmarksId =>
+             if (bookmarksController not equal to null) then {
+                    bookmarksController.open()
+                }
+            case moreId =>
+                showMoreMenu()
+            case drawerScrimId =>
+                bookmarksController.close()
+            case closedrawerId =>
+                bookmarksController.close()
+            case actionDonateId =>
+                dismissMoreDialog()
+                if (donationBilling not equal to null) then {
+                    donationBilling.showDonationPrompt()
+                }
+            case drawerIndexId =>
+                bookmarksController.close()
+                jumpToIndex()
+            case visitElplId =>
+                openElplWebsite()
+            case dismissElplId =>
+                hideElplPromo()
+            case actionCloseId =>
+                dismissMoreDialog()
+            case actionShareId =>
+                dismissMoreDialog()
+                shareApp()
+            case actionRateId =>
+                dismissMoreDialog()
+                rateApp()
+            case actionTopBarId =>
+                dismissMoreDialog()
+                toggleTopBar()
+            case actionLowVisionId =>
+                dismissMoreDialog()
+                toggleLowVisionMode()
+            case actionLowVisionScaleId =>
+                dismissMoreDialog()
+                cycleLowVisionScale()
+            case showTopBarChipId =>
+                chromeShown be true
+                if (bottomBar not equal to null) then {
+                    bottomBar.setVisibility(View.VISIBLE)
+                }
+                applyTopBarVisibility(false, true)
+            case actionReplayId =>
+                dismissMoreDialog()
+                applyTopBarVisibility(false, true)
+                if (guideController not equal to null) then {
+                    guideController.startNow()
+                }
+            case actionLangId =>
+                dismissMoreDialog()
+                applyTopBarVisibility(false, true)
+                if (guideController not equal to null) then {
+                    guideController.toggleLanguage()
+                    guideController.startNow()
+                }
+            case actionBookmarksId =>
+                dismissMoreDialog()
+                if (bookmarksController not equal to null) then {
+                    bookmarksController.open()
+                }
+            default =>
+                toggleChrome()
+        }
+    }
+
+    @override
+    protected function onDestroy(): Void {
+        super.onDestroy()
+        if (donationBilling not equal to null) then {
+            donationBilling.endConnection()
+        }
+    }
+
+    public function jumpToBookmarkedPage(Int page): Void {
+        pdfView.jumpTo(page, true)
+        onPageChanged(page, totalPages)
+    }
+
+      function toggleLowVisionMode(): Void {
+          lowVisionMode be not lowVisionMode
+          let prefs: SharedPreferences be openPrefs()
+          let editor: SharedPreferences$Editor be prefs.edit()
+          editor.putBoolean(prefLowVisionMode, lowVisionMode)
+          editor.apply()
+          applyLowVisionMode()
+      }
+
+
+    function cycleLowVisionScale(): Void {
+        if (lowVisionLevel is greater than or equal to 2) then {
+            lowVisionLevel be 1
+        } otherwise {
+            lowVisionLevel be 2
+        }
+        let prefs: SharedPreferences be openPrefs()
+        let editor: SharedPreferences$Editor be prefs.edit()
+        editor.putInt(prefLowVisionLevel, lowVisionLevel)
+        editor.apply()
+        applyLowVisionMode()
+    }
+
+       function applyLowVisionMode(): Void {
+           if (pageLabel is equal to null) then {
+               return
+           }
+           if (bookmarksController not equal to null) then {
+               bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
+           }
+
+
+           if (not lowVisionMode) then {
+               pageLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.0f)
+               if (btnIndex not equal to null) then {
+                   btnIndex.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.0f)
+               }
+           } otherwise {
+               let labelSize: Float be 20.0f
+               let indexSize: Float be 16.0f
+               if (lowVisionLevel is greater than or equal to 2) then {
+                   labelSize be 24.0f
+                   indexSize be 18.0f
+               }
+
+               pageLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, labelSize)
+               if (btnIndex not equal to null) then {
+                   btnIndex.setTextSize(TypedValue.COMPLEX_UNIT_SP, indexSize)
+               }
+
+               chromeShown be true
+               if (bottomBar not equal to null) then {
+                   bottomBar.setVisibility(View.VISIBLE)
+               }
+               applyTopBarVisibility(false, true)
+           }
+
+           if (pageRenderer not equal to null) then {
+               openReader("ydk.pdf", currentPage)
+           }
+       }
+
+
+
+      public function shareApp(): Void {
+          let pkg: String be this.getPackageName()
+          let shareBody: String be "Read یادِ کربلا on Android: https://play.google.com/store/apps/details?id=com.syedm.yaadekarbala" pkg
+
+          let sendIntent: Intent be new Intent(Intent.ACTION_SEND)
+          sendIntent.setType("text/plain")
+          sendIntent.putExtra(Intent.EXTRA_SUBJECT, "یادِ کربلا")
+          sendIntent.putExtra(Intent.EXTRA_TEXT, shareBody)
+
+          Toast.makeText(this, "Opening share options…", Toast.LENGTH_SHORT).show()
+          let chooser: Intent be Intent.createChooser(sendIntent, "Share via")
+          this.startActivity(chooser)
+      }
+
+      public function rateApp(): Void {
+          let pkg: String be this.getPackageName()
+          let marketUri: Uri be Uri.parse("market://details?id=" pkg)
+          let marketIntent: Intent be new Intent(Intent.ACTION_VIEW, marketUri)
+
+          try {
+              Toast.makeText(this, "Opening Google Play…", Toast.LENGTH_SHORT).show()
+              this.startActivity(marketIntent)
+          } catch ex: ActivityNotFoundException {
+              Toast.makeText(this, "Opening Play Store in browser…", Toast.LENGTH_SHORT).show()
+              let webUri: Uri be Uri.parse("https://play.google.com/store/apps/details?id=com.syedm.yaadekarbala&hl=en&gl=US")
+              let webIntent: Intent be new Intent(Intent.ACTION_VIEW, webUri)
+              this.startActivity(webIntent)
+          }
+      }
+
+
+
+
+    function updatePageUi(Int pageIndex): Void {
+        let humanPage: Int be pageIndex add 1
+        pageLabel.setText(humanPage " / " totalPages)
+
+        if (humanPage is greater than or equal to 1 and humanPage is less than or equal to totalPages) then {
+            pageSlider.setValue((Float) humanPage)
+        }
+
+        updateBookmarkStar(pageIndex)
+    }
+
+    function jumpToIndex(): Void {
+        // Index (فہرست) starts on page 5 (0-based index 4)
+        pdfView.jumpTo(4, true)
+        onPageChanged(4, totalPages)
+    }
+
+     function toggleTheme(): Void {
+         if (not nightMode and not sepiaMode) then {
+             sepiaMode be true
+             tintOverlay.setVisibility(View.VISIBLE)
+             applyThemeButtonDrawable(1)
+         } otherwise if (sepiaMode) then {
+             sepiaMode be false
+             nightMode be true
+             tintOverlay.setVisibility(View.GONE)
+             applyThemeButtonDrawable(2)
+             openReader("ydk.pdf", currentPage)
+         } otherwise {
+             nightMode be false
+             applyThemeButtonDrawable(0)
+             openReader("ydk.pdf", currentPage)
+         }
+     }
+
+
+    function toggleChrome(): Void {
+        chromeShown be not chromeShown
+        let bottomVis: Int be chromeShown ? View.VISIBLE : View.GONE
+        if (bottomBar not equal to null) then {
+            bottomBar.setVisibility(bottomVis)
+        }
+        applyTopBarVisibility(topBarHidden, false)
+    }
+
+    function openPrefs(): SharedPreferences {
+        return getSharedPreferences("ydk_reader_prefs", Context.MODE_PRIVATE)
+    }
+
+    function getSavedLastPage(): Int {
+        let prefs: SharedPreferences be openPrefs()
+        return prefs.getInt("last_page", 0)
+    }
+
+    function saveLastPage(Int page): Void {
+
+        let prefs: SharedPreferences be openPrefs()
+        let editor: SharedPreferences$Editor be prefs.edit()
+        editor.putInt("last_page", page)
+       editor.apply()
+        YaadEKarbalaWidget.refreshAll(this)
+
+    }
+
+    function isPageBookmarked(Int page): Boolean {
+        let prefs: SharedPreferences be openPrefs()
+        let key: String be "bookmark_" page
+        return prefs.getBoolean(key, false)
+    }
+
+    function toggleBookmark(): Void {
+        let bookmarked: Boolean be isPageBookmarked(currentPage)
+        let nextState: Boolean be not bookmarked
+        let prefs: SharedPreferences be openPrefs()
+        let editor: SharedPreferences$Editor be prefs.edit()
+        let key: String be "bookmark_" currentPage
+        editor.putBoolean(key, nextState)
+       editor.apply()
+       updateBookmarkStar(currentPage)
+       YaadEKarbalaWidget.refreshAll(this)
+
+
+        if (bookmarksController not equal to null and bookmarksController.isOpen) then {
+            bookmarksController.refresh()
+        }
+    }
+
+
+    function updateBookmarkStar(Int page): Void {
+        if (isPageBookmarked(page)) then {
+            btnBookmark.setImageResource(R$drawable.btn_star_big_on)
+        } otherwise {
+            btnBookmark.setImageResource(R$drawable.btn_star_big_off)
+        }
+    }
+}

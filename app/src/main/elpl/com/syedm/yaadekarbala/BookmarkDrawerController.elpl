@@ -1,0 +1,222 @@
+package com.syedm.yaadekarbala
+
+use android.app.Activity
+use android.content.Context
+use android.content.SharedPreferences
+use android.content.res.ColorStateList
+use android.graphics.Color
+use android.util.TypedValue
+use android.view.Gravity
+use android.view.View
+use android.view.ViewGroup
+use android.widget.LinearLayout
+use android.widget.TextView
+use android.widget.Toast
+use java.lang.Integer
+use android.view.ViewPropertyAnimator
+use java.lang.Runnable
+use com.google.android.material.button.MaterialButton
+use com.google.android.material.card.MaterialCardView
+
+public class BookmarksDrawerController implements Runnable {
+
+    let activity: MainActivity
+    let drawerScrim: View
+    let bookmarksDrawer: MaterialCardView
+    let btnCloseDrawer: MaterialButton
+    let btnDrawerIndex: MaterialButton
+    let tvBookmarksCount: TextView
+    let tvBookmarksEmpty: TextView
+    let bookmarksListContainer: LinearLayout
+    let isOpen: Boolean be false
+    let bookmarkedPages: Array<Int>
+    let bookmarkedCount: Int be 0
+
+
+    let totalPages: Int be 84
+    let lowVisionMode: Boolean be false
+    let lowVisionLevel: Int be 1
+
+    public function BookmarksDrawerController(MainActivity activity, Int totalPages) {
+        this.activity be activity
+        this.totalPages be totalPages
+
+        drawerScrim be activity.findViewById(R.id.drawerScrim)
+        bookmarksDrawer be activity.findViewById(R.id.bookmarksDrawer)
+        btnCloseDrawer be activity.findViewById(R.id.btnCloseDrawer)
+        btnDrawerIndex be activity.findViewById(R.id.btnDrawerIndex)
+        tvBookmarksCount be activity.findViewById(R.id.tvBookmarksCount)
+        tvBookmarksEmpty be activity.findViewById(R.id.tvBookmarksEmpty)
+        bookmarksListContainer be activity.findViewById(R.id.bookmarksListContainer)
+
+        if (drawerScrim not equal to null) then { drawerScrim.setOnClickListener(activity) }
+        if (btnCloseDrawer not equal to null) then { btnCloseDrawer.setOnClickListener(activity) }
+        if (btnDrawerIndex not equal to null) then { btnDrawerIndex.setOnClickListener(activity) }
+    }
+
+    public function setLowVision(Boolean enabled, Int level): Void {
+        lowVisionMode be enabled
+        lowVisionLevel be level
+    }
+
+    public function open(): Void {
+      let duration: Long be 220
+      let duration_2: Long be 180
+        if (bookmarksDrawer is equal to null) then {
+            return
+        }
+        refresh()
+        isOpen be true
+        if (drawerScrim not equal to null) then {
+            drawerScrim.setVisibility(View.VISIBLE)
+            drawerScrim.setAlpha(0.0f)
+            drawerScrim.animate().alpha(1.0f).setDuration(duration_2).start()
+        }
+        bookmarksDrawer.setVisibility(View.VISIBLE)
+
+        bookmarksDrawer.animate().translationX(0.0f).setDuration(duration).start()
+    }
+
+    public function close(): Void {
+      let duration: Long be 190
+      let duration_2: Long be 160
+        if (bookmarksDrawer is equal to null) then {
+            return
+        }
+        isOpen be false
+        let width: Float be (Float) bookmarksDrawer.getWidth()
+        if (width is less than or equal to 0.0f) then {
+            width be 320.0f
+        }
+        bookmarksDrawer.animate().translationX(0.0f subtract width).setDuration(duration).start()
+        if (drawerScrim not equal to null) then {
+            drawerScrim.animate().alpha(0.0f).setDuration(duration_2).withEndAction(this).start()
+        }
+    }
+
+    // Runs when the scrim fade-out ends. Only hide it if the drawer was not re-opened meanwhile.
+    @override
+    public function run(): Void {
+        if (drawerScrim not equal to null) then {
+            if (isOpen) then {
+                return
+            }
+            drawerScrim.setVisibility(View.GONE)
+        }
+    }
+
+    public function refresh(): Void {
+        if (bookmarksListContainer is equal to null) then {
+            return
+        }
+        bookmarksListContainer.removeAllViews()
+
+       let count: Int be loadBookmarkedPages()
+       let pages: Array<Int> be bookmarkedPages
+
+
+        if (tvBookmarksCount not equal to null) then {
+            tvBookmarksCount.setText(count " saved pages")
+        }
+
+        if (count is equal to 0) then {
+            if (tvBookmarksEmpty not equal to null) then {
+                tvBookmarksEmpty.setVisibility(View.VISIBLE)
+            }
+            return
+        }
+
+        if (tvBookmarksEmpty not equal to null) then {
+            tvBookmarksEmpty.setVisibility(View.GONE)
+        }
+
+        let rowTitleSize: Float be 15.0f
+        if (lowVisionMode) then {
+            rowTitleSize be 18.0f
+            if (lowVisionLevel is greater than or equal to 2) then {
+                rowTitleSize be 20.0f
+            }
+        }
+
+        let i: Int be 0
+        while (i is less than count) {
+            let pageIdx: Int be pages[i]
+            let humanPage: Int be pageIdx add 1
+
+            let row: MaterialButton be new MaterialButton(activity)
+            row.setText("★  Page " humanPage "  ·  صفحہ " humanPage)
+            row.setTextColor(Color.parseColor("#2A1F18"))
+            row.setTextSize(TypedValue.COMPLEX_UNIT_SP, rowTitleSize)
+            row.setGravity(Gravity.START add Gravity.CENTER_VERTICAL)
+            row.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#F6EFE6")))
+            row.setCornerRadius(28)
+            let tag: Integer be Integer.valueOf(pageIdx)
+            row.setTag(tag)
+            row.setOnClickListener(activity)
+
+            let lp: LinearLayout.LayoutParams be new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            lp.setMargins(0, 0, 0, 14)
+            let rowView: View be row
+            let params: ViewGroup.LayoutParams be lp
+            bookmarksListContainer.addView(rowView, params)
+
+            i pels 1
+        }
+    }
+
+     public function handleRowClick(View v): Boolean {
+         if (not isOpen or v is equal to null) then {
+             return false
+         }
+         let tagObj: Object be v.getTag()
+         if (tagObj is equal to null) then {
+             return false
+         }
+         let boxed: Integer be (Integer) tagObj
+         let targetPage: Int be boxed.intValue()
+         close()
+         activity.jumpToBookmarkedPage(targetPage)
+         return true
+     }
+
+
+
+    function openPrefs(): SharedPreferences {
+        return activity.getSharedPreferences("ydk_reader_prefs", Context.MODE_PRIVATE)
+    }
+
+    public function isPageBookmarked(Int page): Boolean {
+        let prefs: SharedPreferences be openPrefs()
+        return prefs.getBoolean("bookmark_" page, false)
+    }
+
+   function loadBookmarkedPages(): Int {
+       let count: Int be 0
+       let i: Int be 0
+       while (i is less than totalPages) {
+           if (isPageBookmarked(i)) then {
+               count pels 1
+           }
+           i pels 1
+       }
+
+       Array<Int> pages be new Array<Int>[count]
+       let idx: Int be 0
+       let p: Int be 0
+       while (p is less than totalPages) {
+           if (isPageBookmarked(p)) then {
+               pages[idx] be p
+               idx pels 1
+           }
+           p pels 1
+       }
+
+       bookmarkedPages be pages
+       bookmarkedCount be count
+       return count
+   }
+
+}

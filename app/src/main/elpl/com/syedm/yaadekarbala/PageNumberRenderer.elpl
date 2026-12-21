@@ -1,0 +1,166 @@
+package com.syedm.yaadekarbala
+
+use android.graphics.Canvas
+use android.graphics.Color
+use android.graphics.Paint
+use android.graphics.Paint.FontMetrics
+use android.content.Context
+use android.graphics.drawable.Drawable
+use com.github.barteksc.pdfviewer.PDFView
+use com.github.barteksc.pdfviewer.listener.OnDrawListener
+
+class PageNumberRenderer implements OnDrawListener {
+
+    let paint: Paint
+    let lowVisionMode: Boolean be false
+    let visionLevel: Int be 1
+    let pillDrawable: Drawable
+    let pdfView: PDFView
+    let isNightMode: Boolean
+
+    public function PageNumberRenderer(Context ctx, PDFView view, Boolean nightMode): Void {
+        initRenderer(ctx, view, nightMode, false, 1)
+    }
+
+    public function PageNumberRenderer(
+        Context ctx,
+        PDFView view,
+        Boolean dark,
+        Boolean lowVision,
+        Int lowVisionLevel
+    ): Void {
+        initRenderer(ctx, view, dark, lowVision, lowVisionLevel)
+    }
+
+    private function initRenderer(
+        Context ctx,
+        PDFView view,
+        Boolean dark,
+        Boolean lowVision,
+        Int lowVisionLevel
+    ): Void {
+        this.pdfView be view
+        this.isNightMode be dark
+        this.lowVisionMode be lowVision
+        this.visionLevel be lowVisionLevel
+
+        let resId: Int be dark ? R.drawable.page_pill_light : R.drawable.page_pill_dark
+        if (ctx not equal to null) then {
+            this.pillDrawable be ctx.getDrawable(resId)
+        }
+
+        this.paint be new Paint()
+        this.paint.setAntiAlias(true)
+        applyTextMetrics()
+    }
+
+    public function setLowVisionMode(Boolean enabled): Void {
+        this.lowVisionMode be enabled
+        applyTextMetrics()
+    }
+
+    public function setLowVisionLevel(Int level): Void {
+        this.visionLevel be level
+        applyTextMetrics()
+    }
+
+    private function applyTextMetrics(): Void {
+        if (this.paint is equal to null) then {
+            return
+        }
+        let size: Float be 28.0f
+        if (this.lowVisionMode) then {
+            if (this.visionLevel is greater than or equal to 2) then {
+                size be 42.0f
+            } otherwise {
+                size be 36.0f
+            }
+        }
+        this.paint.setTextSize(size)
+    }
+
+    private function convertToEasternDigits(Int number): String {
+        Array<String> digits be ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"]
+
+        if (number is less than 1) then {
+            return digits[0]
+        }
+
+        let result: String be ""
+        let n: Int be number
+
+        while (n is greater than 0) {
+            let digit: Int be n mod 10
+            result be digits[digit] result
+            n be n divide 10
+        }
+
+        return result
+    }
+
+    @override
+    public function onLayerDrawn(Canvas canvas, Float pageWidth, Float pageHeight, Int displayedPage): Void {
+        if (this.pdfView is equal to null or canvas is equal to null) then {
+            return
+        }
+
+        let totalPages: Int be this.pdfView.getPageCount()
+        if (totalPages is less than or equal to 0) then {
+            return
+        }
+
+        let pageNumber: Int be displayedPage add 1
+
+        let latinPart: String be pageNumber " / " totalPages
+        let easternPart: String be this.convertToEasternDigits(pageNumber) " / " this.convertToEasternDigits(totalPages)
+        let label: String be latinPart "  ·  " easternPart
+
+        if (this.isNightMode) then {
+            this.paint.setColor(Color.parseColor("#141418"))
+        } otherwise {
+            this.paint.setColor(Color.parseColor("#FFD15C"))
+        }
+
+        let padX: Float be 28.0f
+        let pillHeight: Float be 50.0f
+        let bottomMargin: Float be 110.0f
+
+        if (this.lowVisionMode) then {
+            padX be 38.0f
+            if (this.visionLevel is greater than or equal to 2) then {
+                pillHeight be 76.0f
+                bottomMargin be 140.0f
+            } otherwise {
+                pillHeight be 64.0f
+                bottomMargin be 125.0f
+            }
+        }
+
+        let textWidth: Float be this.paint.measureText(label)
+        let pillWidth: Float be textWidth add (padX multiply 2.0f)
+
+        let left: Float be (pageWidth subtract pillWidth) divide 2.0f
+        let bottom: Float be pageHeight subtract bottomMargin
+        let top: Float be bottom subtract pillHeight
+        let right: Float be left add pillWidth
+
+        let leftInt: Int be (Int) left
+        let topInt: Int be (Int) top
+        let rightInt: Int be (Int) right
+        let bottomInt: Int be (Int) bottom
+
+        if (this.pillDrawable not equal to null) then {
+            this.pillDrawable.setBounds(leftInt, topInt, rightInt, bottomInt)
+            this.pillDrawable.draw(canvas)
+        }
+
+        let fm: FontMetrics be this.paint.getFontMetrics()
+        let textX: Float be left add padX
+        let centerY: Float be (top add bottom) divide 2.0f
+        let baselineOffset: Float be (fm.ascent add fm.descent) divide -2.0f
+        let textY: Float be centerY add baselineOffset
+
+        canvas.drawText(label, textX, textY, this.paint)
+    }
+
+}
