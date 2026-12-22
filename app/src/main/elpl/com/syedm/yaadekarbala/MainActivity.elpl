@@ -51,6 +51,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     let bookmarksController: BookmarksDrawerController
 
     let donationBilling: DonationBillingManager
+    let supportAdManager: SupportAdManager
+
 
 
 
@@ -106,6 +108,9 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
         donationBilling be new DonationBillingManager(this)
         donationBilling.startConnection()
+
+        supportAdManager be new SupportAdManager(this)
+        supportAdManager.initAndPreload()
 
 
         pdfView be findViewById(R.id.pdfView)
@@ -168,15 +173,28 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
         }
         update be new UpdateHelper(this, urduMode)
         update.checkForUpdates()
+
+
     }
 
     @override
-    protected function onResume(): Void {
-        super.onResume()
-        if (update not equal to null) then {
-            update.checkForUpdates()
-        }
-    }
+     protected function onResume(): Void {
+         super.onResume()
+         if (update not equal to null) then {
+             update.checkForUpdates()
+         }
+         if (bookmarksController not equal to null) then {
+             bookmarksController.resumeBanner()
+         }
+     }
+
+     @override
+     protected function onPause(): Void {
+         if (bookmarksController not equal to null) then {
+             bookmarksController.pauseBanner()
+         }
+         super.onPause()
+     }
 
     function isTouchOnTopBar(MotionEvent ev): Boolean {
         if (topBar is equal to null or ev is equal to null) then {
@@ -444,6 +462,10 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
         let btnDonate: MaterialButton be dialog.findViewById(R.id.btnActionDonate)
         if (btnDonate not equal to null) then { btnDonate.setOnClickListener(this) }
 
+        let btnWatchAd: MaterialButton be dialog.findViewById(R.id.btnActionWatchAd)
+        if (btnWatchAd not equal to null) then { btnWatchAd.setOnClickListener(this) }
+
+
 
         let window: Window be dialog.getWindow()
         if (window not equal to null) then {
@@ -536,6 +558,9 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
 
         let actionDonateId: Int be R.id.btnActionDonate
 
+        let actionWatchAdId: Int be R.id.btnActionWatchAd
+
+
 
     let drawerScrimId: Int be R.id.drawerScrim
     let closedrawerId: Int be R.id.btnCloseDrawer
@@ -568,6 +593,11 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
                 toggleTheme()
             case bookmarkId =>
                 toggleBookmark()
+            case actionWatchAdId =>
+                dismissMoreDialog()
+                if (supportAdManager not equal to null) then {
+                    supportAdManager.showSupportAd()
+                }
              case openBookmarksId =>
              if (bookmarksController not equal to null) then {
                     bookmarksController.open()
@@ -636,13 +666,32 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
         }
     }
 
-    @override
-    protected function onDestroy(): Void {
-        super.onDestroy()
-        if (donationBilling not equal to null) then {
-            donationBilling.endConnection()
+        @override
+        protected function onActivityResult(Int requestCode, Int resultCode, Intent data): Void {
+            super.onActivityResult(requestCode, resultCode, data)
+            if (update not equal to null) then {
+                update.onActivityResult(requestCode, resultCode)
+            }
         }
-    }
+
+
+      @override
+      protected function onDestroy(): Void {
+          if (bookmarksController not equal to null) then {
+              bookmarksController.releaseBanner()
+          }
+          if (donationBilling not equal to null) then {
+              donationBilling.endConnection()
+          }
+          if (update not equal to null) then {
+              update.release()
+          }
+          if (supportAdManager not equal to null) then {
+              supportAdManager.release()
+          }
+          super.onDestroy()
+      }
+
 
     public function jumpToBookmarkedPage(Int page): Void {
         pdfView.jumpTo(page, true)
@@ -713,19 +762,20 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
 
 
 
-      public function shareApp(): Void {
-          let pkg: String be this.getPackageName()
-          let shareBody: String be "Read یادِ کربلا on Android: https://play.google.com/store/apps/details?id=com.syedm.yaadekarbala" pkg
+    public function shareApp(): Void {
+        let pkg: String be this.getPackageName()
+        let shareBody: String be "Read یادِ کربلا on Android: https://play.google.com/store/apps/details?id=" pkg
 
-          let sendIntent: Intent be new Intent(Intent.ACTION_SEND)
-          sendIntent.setType("text/plain")
-          sendIntent.putExtra(Intent.EXTRA_SUBJECT, "یادِ کربلا")
-          sendIntent.putExtra(Intent.EXTRA_TEXT, shareBody)
+        let sendIntent: Intent be new Intent(Intent.ACTION_SEND)
+        sendIntent.setType("text/plain")
+        sendIntent.putExtra(Intent.EXTRA_SUBJECT, "یادِ کربلا")
+        sendIntent.putExtra(Intent.EXTRA_TEXT, shareBody)
 
-          Toast.makeText(this, "Opening share options…", Toast.LENGTH_SHORT).show()
-          let chooser: Intent be Intent.createChooser(sendIntent, "Share via")
-          this.startActivity(chooser)
-      }
+        Toast.makeText(this, "Opening share options…", Toast.LENGTH_SHORT).show()
+        let chooser: Intent be Intent.createChooser(sendIntent, "Share via")
+        this.startActivity(chooser)
+    }
+
 
       public function rateApp(): Void {
           let pkg: String be this.getPackageName()
@@ -737,7 +787,7 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
               this.startActivity(marketIntent)
           } catch ex: ActivityNotFoundException {
               Toast.makeText(this, "Opening Play Store in browser…", Toast.LENGTH_SHORT).show()
-              let webUri: Uri be Uri.parse("https://play.google.com/store/apps/details?id=com.syedm.yaadekarbala&hl=en&gl=US")
+              let webUri: Uri be Uri.parse("https://play.google.com/store/apps/details?id=" pkg "&hl=en&gl=US")
               let webIntent: Intent be new Intent(Intent.ACTION_VIEW, webUri)
               this.startActivity(webIntent)
           }

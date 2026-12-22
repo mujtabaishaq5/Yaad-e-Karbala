@@ -331,6 +331,8 @@
         app:strokeColor="#E6D8C8"
         app:strokeWidth="1dp">
 
+
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -437,6 +439,26 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
             </ScrollView>
+            <!-- Pinned footer ad slot (never merged into bookmark rows) -->
+            <View
+                android:id="@+id/drawerAdDivider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="8dp"
+                android:background="#E8DED2"
+                android:visibility="gone" />
+
+            <FrameLayout
+                android:id="@+id/drawerAdContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="6dp"
+                android:minHeight="50dp"
+                android:visibility="gone" />
+
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

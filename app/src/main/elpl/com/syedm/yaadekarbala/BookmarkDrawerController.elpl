@@ -28,6 +28,9 @@ public class BookmarksDrawerController implements Runnable {
     let tvBookmarksCount: TextView
     let tvBookmarksEmpty: TextView
     let bookmarksListContainer: LinearLayout
+    let drawerAdDivider: View
+        let drawerAdContainer: FrameLayout
+        let bannerAdController: DrawerBannerAdController
     let isOpen: Boolean be false
     let bookmarkedPages: Array<Int>
     let bookmarkedCount: Int be 0
@@ -48,6 +51,10 @@ public class BookmarksDrawerController implements Runnable {
         tvBookmarksCount be activity.findViewById(R.id.tvBookmarksCount)
         tvBookmarksEmpty be activity.findViewById(R.id.tvBookmarksEmpty)
         bookmarksListContainer be activity.findViewById(R.id.bookmarksListContainer)
+          drawerAdDivider be activity.findViewById(R.id.drawerAdDivider)
+                drawerAdContainer be activity.findViewById(R.id.drawerAdContainer)
+
+                bannerAdController be new DrawerBannerAdController(activity, drawerAdContainer, drawerAdDivider)
 
         if (drawerScrim not equal to null) then { drawerScrim.setOnClickListener(activity) }
         if (btnCloseDrawer not equal to null) then { btnCloseDrawer.setOnClickListener(activity) }
@@ -60,12 +67,15 @@ public class BookmarksDrawerController implements Runnable {
     }
 
     public function open(): Void {
-      let duration: Long be 220
-      let duration_2: Long be 180
+        let duration: Long be 220
+        let duration_2: Long be 180
         if (bookmarksDrawer is equal to null) then {
             return
         }
         refresh()
+        if (bannerAdController not equal to null) then {
+            bannerAdController.ensureLoaded()
+        }
         isOpen be true
         if (drawerScrim not equal to null) then {
             drawerScrim.setVisibility(View.VISIBLE)
@@ -73,9 +83,27 @@ public class BookmarksDrawerController implements Runnable {
             drawerScrim.animate().alpha(1.0f).setDuration(duration_2).start()
         }
         bookmarksDrawer.setVisibility(View.VISIBLE)
-
         bookmarksDrawer.animate().translationX(0.0f).setDuration(duration).start()
     }
+
+       public function pauseBanner(): Void {
+            if (bannerAdController not equal to null) then {
+                bannerAdController.onHostPause()
+            }
+        }
+
+        public function resumeBanner(): Void {
+            if (bannerAdController not equal to null) then {
+                bannerAdController.onHostResume()
+            }
+        }
+
+        public function releaseBanner(): Void {
+            if (bannerAdController not equal to null) then {
+                bannerAdController.release()
+                bannerAdController be null
+            }
+        }
 
     public function close(): Void {
       let duration: Long be 190

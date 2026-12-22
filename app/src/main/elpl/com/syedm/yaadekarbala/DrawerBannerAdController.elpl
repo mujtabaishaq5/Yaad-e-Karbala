@@ -1,0 +1,133 @@
+package com.syedm.yaadekarbala
+
+use android.app.Activity
+use android.util.DisplayMetrics
+use android.util.Log
+use android.view.View
+use android.view.ViewGroup
+use android.widget.FrameLayout
+use com.google.android.gms.ads.AdListener
+use com.google.android.gms.ads.AdRequest
+use com.google.android.gms.ads.AdRequest$Builder
+use com.google.android.gms.ads.AdSize
+use com.google.android.gms.ads.AdView
+use com.google.android.gms.ads.LoadAdError
+
+public class DrawerBannerAdController extends AdListener {
+
+    let activity: Activity
+    let container: FrameLayout
+    let divider: View
+    let adView: AdView
+    let isLoaded: Boolean be false
+    let isLoading: Boolean be false
+
+    // Google test Banner unit ID (replace with your real drawer banner ID before release)
+    let bannerUnitId: String be "ca-app-pub-3940256099942544/6300978111"
+
+    public function DrawerBannerAdController(Activity host, FrameLayout adContainer, View adDivider) {
+        activity be host
+        container be adContainer
+        divider be adDivider
+    }
+
+    public function ensureLoaded(): Void {
+        if (activity is equal to null or container is equal to null) then {
+            return
+        }
+        if (activity.isFinishing() or activity.isDestroyed()) then {
+            return
+        }
+        if (adView not equal to null) then {
+            if (isLoaded) then {
+                showSlot()
+            }
+            return
+        }
+        if (isLoading) then {
+            return
+        }
+
+        isLoading be true
+        let view: AdView be new AdView(activity)
+        view.setAdUnitId(bannerUnitId)
+        view.setAdSize(computeDrawerAdSize())
+        view.setAdListener(this)
+
+        container.removeAllViews()
+        let lp: FrameLayout.LayoutParams be new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        container.addView(view, lp)
+        adView be view
+
+        let builder: AdRequest$Builder be new AdRequest$Builder()
+        let request: AdRequest be builder.build()
+        view.loadAd(request)
+    }
+
+    function computeDrawerAdSize(): AdSize {
+        let metrics: DisplayMetrics be activity.getResources().getDisplayMetrics()
+        let density: Float be metrics.density
+        let availableDp: Int be 272
+        if (container.getWidth() is greater than 0) then {
+            let widthDp: Float be (Float) container.getWidth() divide density
+            availableDp be (Int) widthDp
+        }
+        if (availableDp is less than 200) then {
+            availableDp be 272
+        }
+        return AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(activity, availableDp)
+    }
+
+    @override
+    public function onAdLoaded(): Void {
+        isLoading be false
+        isLoaded be true
+        showSlot()
+    }
+
+    @override
+    public function onAdFailedToLoad(LoadAdError error): Void {
+        isLoading be false
+        isLoaded be false
+        hideSlot()
+        if (error not equal to null) then {
+            Log.e("YDK_BANNER", "Drawer banner failed: " error.getMessage())
+        }
+    }
+
+    function showSlot(): Void {
+        if (divider not equal to null) then { divider.setVisibility(View.VISIBLE) }
+        if (container not equal to null) then { container.setVisibility(View.VISIBLE) }
+    }
+
+    function hideSlot(): Void {
+        if (divider not equal to null) then { divider.setVisibility(View.GONE) }
+        if (container not equal to null) then { container.setVisibility(View.GONE) }
+    }
+
+    public function onHostPause(): Void {
+        if (adView not equal to null) then { adView.pause() }
+    }
+
+    public function onHostResume(): Void {
+        if (adView not equal to null) then { adView.resume() }
+    }
+
+    public function release(): Void {
+        isLoaded be false
+        isLoading be false
+        hideSlot()
+        if (adView not equal to null) then {
+            adView.setAdListener(null)
+            adView.destroy()
+            adView be null
+        }
+        if (container not equal to null) then {
+            container.removeAllViews()
+        }
+        activity be null
+    }
+}

@@ -24,8 +24,8 @@ An Android PDF reader for **یادِ کربلا** built with **ELPL** (`elplc`),
 
 ## Setup & Build Notes
 
-1**Gradle / ELPL Plugin:** Ensure the ELPL Gradle plugin (`io.github.mujtabaishaq5.elpl`) and `com.android.billingclient:billing:8.0.0` are configured in `app/build.gradle.kts` (or `build.gradle`).
-1**Build & Install:**
+1. **Gradle / ELPL Plugin:** Ensure the ELPL Gradle plugin (`io.github.mujtabaishaq5.elpl`) and `com.android.billingclient:billing:8.0.0` are configured in `app/build.gradle.kts` (or `build.gradle`).
+2. **Build & Install:**
    ```bash
    ./gradlew assembleDebug
    ```

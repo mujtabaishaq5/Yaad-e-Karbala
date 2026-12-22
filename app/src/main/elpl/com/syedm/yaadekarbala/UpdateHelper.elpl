@@ -2,10 +2,12 @@ package com.syedm.yaadekarbala
 
 use android.app.Activity
 use android.app.Dialog
-use android.content.Intent
+use android.content.DialogInterface
+use android.content.DialogInterface.OnDismissListener
 use android.graphics.Color
 use android.graphics.drawable.ColorDrawable
-use android.net.Uri
+use android.media.MediaPlayer
+use android.media.MediaPlayer.OnCompletionListener
 use android.view.Gravity
 use android.view.View
 use android.view.Window
@@ -19,16 +21,23 @@ use com.google.android.play.core.install.model.AppUpdateType
 use com.google.android.play.core.install.model.UpdateAvailability
 use com.google.android.gms.tasks.OnSuccessListener
 use com.google.android.gms.tasks.Task
+use java.lang.Exception
 
-class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickListener {
+class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickListener, OnCompletionListener, OnDismissListener {
 
     let activity: Activity
     let manager: AppUpdateManager
     let latestInfo: AppUpdateInfo
     let dialog: Dialog
+    let soundPlayer: MediaPlayer
+
     let useUrdu: Boolean be true
     let required: Boolean be false
     let requestCode: Int be 1001
+
+    let launchInProgress: Boolean be false
+    let dismissedVersionCode: Int be -1
+    let soundPlayedForPrompt: Boolean be false
 
     let idUpdateNow: Int
     let idUpdateLater: Int
@@ -42,7 +51,10 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
     }
 
     public function checkForUpdates(): Void {
-        if (manager is equal to null) then {
+        if (manager is equal to null or launchInProgress) then {
+            return
+        }
+        if (activity is equal to null or activity.isFinishing() or activity.isDestroyed()) then {
             return
         }
         let task: Task be manager.getAppUpdateInfo()
@@ -52,7 +64,10 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
     }
 
     public function onSuccess(AppUpdateInfo result): Void {
-        if (result is equal to null) then {
+        if (result is equal to null or launchInProgress) then {
+            return
+        }
+        if (activity is equal to null or activity.isFinishing() or activity.isDestroyed()) then {
             return
         }
         latestInfo be result
@@ -64,9 +79,14 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
         }
 
         if (availability is equal to UpdateAvailability.UPDATE_AVAILABLE) then {
+            let availableCode: Int be result.availableVersionCode()
             let immediateAllowed: Boolean be result.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)
             let flexibleAllowed: Boolean be result.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)
             let isRequired: Boolean be immediateAllowed and (result.updatePriority() is greater than or equal to 4)
+
+            if (not isRequired and dismissedVersionCode is equal to availableCode) then {
+                return
+            }
 
             if (immediateAllowed or flexibleAllowed) then {
                 showUpdateDialog(isRequired)
@@ -77,12 +97,17 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
     public function onClick(View v): Void {
         let viewId: Int be v.getId()
         if (viewId is equal to idUpdateLater) then {
+            if (latestInfo not equal to null) then {
+                dismissedVersionCode be latestInfo.availableVersionCode()
+            }
+            releasePromptSound()
             if (dialog not equal to null) then {
                 dialog.dismiss()
             }
             return
         }
         if (viewId is equal to idUpdateNow) then {
+            releasePromptSound()
             if (required is equal to false and dialog not equal to null) then {
                 dialog.dismiss()
             }
@@ -91,10 +116,15 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
     }
 
     public function launchPlayUpdate(Boolean isRequired): Void {
-        if (manager is equal to null or latestInfo is equal to null) then {
+        if (manager is equal to null or latestInfo is equal to null or launchInProgress) then {
             return
         }
+        if (activity is equal to null or activity.isFinishing() or activity.isDestroyed()) then {
+            return
+        }
+
         if (isRequired and latestInfo.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) then {
+            launchInProgress be true
             manager.startUpdateFlowForResult(
                 latestInfo,
                 AppUpdateType.IMMEDIATE,
@@ -104,6 +134,7 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
             return
         }
         if (latestInfo.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) then {
+            launchInProgress be true
             manager.startUpdateFlowForResult(
                 latestInfo,
                 AppUpdateType.FLEXIBLE,
@@ -113,14 +144,31 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
         }
     }
 
+    // Call from MainActivity.onActivityResult when requestCode == 1001
+    public function onActivityResult(Int reqCode, Int resultCode): Void {
+        if (reqCode is equal to requestCode) then {
+            launchInProgress be false
+            if (resultCode not equal to Activity.RESULT_OK and latestInfo not equal to null and not required) then {
+                dismissedVersionCode be latestInfo.availableVersionCode()
+            }
+        }
+    }
 
     public function showUpdateDialog(Boolean isRequired): Void {
+        if (activity is equal to null or activity.isFinishing() or activity.isDestroyed()) then {
+            return
+        }
+        if (dialog not equal to null and dialog.isShowing()) then {
+            return
+        }
+
         required be isRequired
 
         let d: Dialog be new Dialog(activity)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         d.setContentView(R.layout.dialog_app_update)
         d.setCancelable(not isRequired)
+        d.setOnDismissListener(this)
         dialog be d
 
         let window: Window be d.getWindow()
@@ -164,7 +212,57 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
         }
 
         d.show()
+        playPromptSoundOnce()
     }
 
+    function playPromptSoundOnce(): Void {
+        if (soundPlayedForPrompt) then {
+            return
+        }
+        soundPlayedForPrompt be true
+        try {
+            let player: MediaPlayer be MediaPlayer.create(activity, R.raw.splash_sound)
+            if (player not equal to null) then {
+                soundPlayer be player
+                player.setOnCompletionListener(this)
+                player.start()
+            }
+        } catch ex: Exception {
+            releasePromptSound()
+        }
+    }
 
+    @override
+    public function onCompletion(MediaPlayer mp): Void {
+        releasePromptSound()
+    }
+
+    @override
+    public function onDismiss(DialogInterface di): Void {
+        releasePromptSound()
+    }
+
+    function releasePromptSound(): Void {
+        if (soundPlayer not equal to null) then {
+            let player: MediaPlayer be soundPlayer
+            soundPlayer be null
+            try {
+                player.release()
+            } catch ex: Exception {
+                // Ignore already-released errors
+            }
+        }
+    }
+
+    public function release(): Void {
+        releasePromptSound()
+        if (dialog not equal to null and dialog.isShowing()) then {
+            try {
+                dialog.dismiss()
+            } catch ex: Exception {
+                // Ignore teardown errors
+            }
+        }
+        dialog be null
+    }
 }

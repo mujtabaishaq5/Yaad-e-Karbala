@@ -16,14 +16,19 @@ android {
         applicationId = "com.syedm.yaadekarbala"
         minSdk = 24
         targetSdk = 37
-        versionCode = 34
-        versionName = "4.9.7-B"
+        versionCode = 40
+        versionName = "5.0.3-B"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
+            ndk {
+                // "SYMBOL_TABLE" is smaller and usually enough for Play Console;
+                // use "FULL" if you want fuller native debug info.
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -49,7 +54,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     // All dependencies
-    implementation("com.google.android.play:app-update:2.1.0")
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
     implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-analytics")
     implementation("com.android.billingclient:billing:8.0.0")

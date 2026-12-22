@@ -1,0 +1,115 @@
+package com.syedm.yaadekarbala
+
+use android.app.Activity
+use android.util.Log
+use android.widget.Toast
+use com.google.android.gms.ads.AdRequest
+use com.google.android.gms.ads.AdRequest$Builder
+use com.google.android.gms.ads.LoadAdError
+use com.google.android.gms.ads.MobileAds
+use com.google.android.gms.ads.OnUserEarnedRewardListener
+use com.google.android.gms.ads.rewarded.RewardItem
+use com.google.android.gms.ads.rewarded.RewardedAd
+use com.google.android.gms.ads.RequestConfiguration
+use com.google.android.gms.ads.RequestConfiguration$Builder
+use com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+
+class SupportAdManager extends RewardedAdLoadCallback<RewardedAd> implements OnUserEarnedRewardListener {
+
+    let activity: Activity
+    let rewardedAd: RewardedAd
+    let isLoading: Boolean be false
+        let isShowing: Boolean be false
+
+
+    // Google test Rewarded Ad unit ID (replace with your real ID before release)
+    let adUnitId: String be "ca-app-pub-3940256099942544/5224354917"
+
+    function SupportAdManager(Activity host): Void {
+        activity be host
+    }
+public function initAndPreload(): Void {
+    if (activity is equal to null) then {
+        return
+    }
+    let configBuilder: RequestConfiguration$Builder be new RequestConfiguration$Builder()
+    configBuilder.setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_G)
+    let config: RequestConfiguration be configBuilder.build()
+    MobileAds.setRequestConfiguration(config)
+
+    MobileAds.initialize(activity)
+    loadAd()
+}
+
+      public function loadAd(): Void {
+          if (isLoading or isShowing or rewardedAd not equal to null or activity is equal to null) then {
+              return
+          }
+          isLoading be true
+          Log.d("YDK_AD", "Loading rewarded ad...")
+          let builder: AdRequest$Builder be new AdRequest$Builder()
+          let request: AdRequest be builder.build()
+          RewardedAd.load(activity, adUnitId, request, this)
+      }
+
+
+      @override
+      public function onAdLoaded(RewardedAd ad): Void {
+          if (ad is equal to null) then {
+              isLoading be false
+              return
+          }
+          rewardedAd be ad
+          isLoading be false
+          Log.d("YDK_AD", "Rewarded ad loaded")
+      }
+
+
+    @override
+    public function onAdFailedToLoad(LoadAdError error): Void {
+        rewardedAd be null
+        isLoading be false
+        if (error not equal to null) then {
+            Log.e("YDK_AD", "Failed: " error.getMessage())
+        }
+    }
+
+    public function showSupportAd(): Void {
+        if (activity is equal to null or activity.isFinishing() or activity.isDestroyed()) then {
+            return
+        }
+        if (isShowing or rewardedAd is equal to null) then {
+            Toast.makeText(activity, "Ad is loading, please try again shortly…", Toast.LENGTH_SHORT).show()
+            loadAd()
+            return
+        }
+
+        let adToShow: RewardedAd be rewardedAd
+        rewardedAd be null
+        isShowing be true
+        adToShow.show(activity, this)
+    }
+
+
+     @override
+     public function onUserEarnedReward(RewardItem rewardItem): Void {
+         isShowing be false
+         if (activity not equal to null) then {
+             Toast.makeText(activity, "جزاک اللہ! Thank you for supporting یادِ کربلا", Toast.LENGTH_LONG).show()
+         }
+         loadAd()
+     }
+
+     public function onAdClosed(): Void {
+         isShowing be false
+         loadAd()
+     }
+
+     public function release(): Void {
+         rewardedAd be null
+         isLoading be false
+         isShowing be false
+         activity be null
+     }
+
+}
