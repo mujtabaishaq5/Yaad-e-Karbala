@@ -367,6 +367,56 @@
                 app:strokeColor="#DDCBB8"
                 app:strokeWidth="1dp" />
 
+            <!-- Collapsible Menu Banner -->
+            <View
+                android:id="@+id/menuAdDivider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="14dp"
+                android:background="#EDE5DC"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/menuAdHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:letterSpacing="0.08"
+                    android:paddingStart="3dp"
+                    android:text="SPONSORED"
+                    android:textColor="#A18B77"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnToggleMenuAd"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="0dp"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
+                    android:text="Hide"
+                    android:textColor="#80502F"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/menuAdContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:visibility="gone" />
+
+
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

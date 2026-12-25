@@ -9,11 +9,12 @@ use android.view.animation.TranslateAnimation
 use android.widget.FrameLayout
 use android.widget.ImageView
 use android.widget.TextView
+use java.lang.Runnable
 use android.widget.FrameLayout.LayoutParams
 use com.google.android.material.button.MaterialButton
 use com.google.android.material.card.MaterialCardView
 
-class GuideController implements View.OnClickListener {
+class GuideController implements View.OnClickListener, Runnable {
 
     let activity: MainActivity
     let overlay: View
@@ -118,6 +119,13 @@ class GuideController implements View.OnClickListener {
 
         applyLanguageDirection()
     }
+
+        @override
+        public function run(): Void {
+            if (overlay.getVisibility() is equal to View.VISIBLE) then {
+                renderStep()
+            }
+        }
 
     @override
     public function onClick(View v): Void {
@@ -327,10 +335,10 @@ class GuideController implements View.OnClickListener {
 
     public function startNow(): Void {
         stepIndex be 0
-        if (overlay not equal to null) then {
-            overlay.setVisibility(View.VISIBLE)
-        }
-        renderStep()
+              if (overlay not equal to null) then {
+                  overlay.setVisibility(View.VISIBLE)
+                  overlay.post(this)
+              }
     }
 
     public function dismiss(): Void {

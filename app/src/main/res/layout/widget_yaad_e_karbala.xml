@@ -3,86 +3,51 @@
     android:id="@+id/widgetRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_wall_frame"
+    android:background="@drawable/ydk_widget_bg"
+    android:gravity="center_vertical"
+    android:layoutDirection="ltr"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="12dp">
 
-    <!-- Top Poster Stripe -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#000000"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="8dp">
+        android:orientation="horizontal">
 
-        <FrameLayout
-            android:layout_width="10dp"
-            android:layout_height="10dp"
-            android:background="#D90429" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="یادِ کربلا" android:textColor="#E9C46A" android:textSize="21sp" android:textStyle="bold" />
 
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:text="یادِ کربلا"
-            android:textColor="#FFFFFF"
-            android:textSize="20sp"
-            android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/tvWidgetBookmarks"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="#FFD60A"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="3dp"
-            android:text="0 SAVED"
-            android:textColor="#000000"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+
+        <TextView android:id="@+id/tvWidgetPage" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Page 1 of 84" android:textColor="#FFF6E5" android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- Center Wall Plaque -->
+    <ProgressBar
+        android:id="@+id/widgetProgress"
+        style="@android:style/Widget.ProgressBar.Horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="5dp"
+        android:layout_marginTop="6dp"
+        android:progressDrawable="@drawable/ydk_widget_progress" />
+
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
+        android:layout_height="44dp"
         android:layout_marginTop="10dp"
-        android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="vertical"
-        android:paddingHorizontal="6dp">
+        android:orientation="horizontal">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="CONTINUE READING"
-            android:textColor="#D90429"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvWidgetPage"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="PAGE 1"
-            android:textColor="#000000"
-            android:textSize="28sp"
-            android:textStyle="bold" />
+        <TextView android:id="@+id/btnWidgetPrev" android:layout_width="44dp" android:layout_height="match_parent"  android:gravity="center" android:text="‹" android:textColor="#E9C46A" android:textSize="22sp" android:background="@drawable/ydk_widget_panel" android:contentDescription="Previous saved page" />
+        <TextView android:id="@+id/tvWidgetSaved" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="6dp" android:gravity="center" android:text="Saved pages" android:textColor="#FFF6E5" android:textSize="13sp" android:maxLines="2" android:background="@drawable/ydk_widget_panel" />
+        <TextView android:id="@+id/btnWidgetNext" android:layout_width="44dp" android:layout_height="match_parent"  android:gravity="center" android:text="›" android:textColor="#E9C46A" android:textSize="22sp" android:background="@drawable/ydk_widget_panel" android:contentDescription="Next saved page" />
     </LinearLayout>
 
-    <!-- Action Button -->
-    <Button
-        android:id="@+id/btnWidgetOpen"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="44dp"
-        android:background="@drawable/widget_cta_red"
-        android:text="OPEN READER  ·  پڑھیں"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
 
+        <TextView android:id="@+id/btnWidgetIndex" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2" android:layout_marginEnd="8dp" android:gravity="center" android:text="فہرست" android:textColor="#FFF6E5" android:textSize="15sp" android:background="@drawable/ydk_widget_panel" />
+        <TextView android:id="@+id/btnWidgetOpen" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="3" android:gravity="center" android:text="پڑھیں  Continue" android:textColor="#1A0B0B" android:textSize="15sp" android:textStyle="bold" android:background="@drawable/ydk_widget_gold" />
+    </LinearLayout>
 </LinearLayout>

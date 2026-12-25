@@ -3,6 +3,9 @@ package com.syedm.yaadekarbala
 use android.app.Activity
 use android.app.Dialog
 use android.content.DialogInterface
+use android.content.Intent
+use android.net.Uri
+use android.os.SystemClock
 use android.content.DialogInterface.OnDismissListener
 use android.graphics.Color
 use android.graphics.drawable.ColorDrawable
@@ -10,6 +13,7 @@ use android.media.MediaPlayer
 use android.media.MediaPlayer.OnCompletionListener
 use android.view.Gravity
 use android.view.View
+use android.content.pm.PackageInfo
 use android.view.Window
 use android.view.WindowManager
 use android.widget.TextView
@@ -18,6 +22,7 @@ use com.google.android.play.core.appupdate.AppUpdateInfo
 use com.google.android.play.core.appupdate.AppUpdateManager
 use com.google.android.play.core.appupdate.AppUpdateManagerFactory
 use com.google.android.play.core.install.model.AppUpdateType
+use com.google.android.play.core.install.model.InstallStatus
 use com.google.android.play.core.install.model.UpdateAvailability
 use com.google.android.gms.tasks.OnSuccessListener
 use com.google.android.gms.tasks.Task
@@ -31,12 +36,21 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
     let dialog: Dialog
     let soundPlayer: MediaPlayer
 
+
+
+
+        let autoResumeAttempts: Int be 0
+
+
     let useUrdu: Boolean be true
     let required: Boolean be false
     let requestCode: Int be 1001
 
     let launchInProgress: Boolean be false
     let dismissedVersionCode: Int be -1
+    let dismissedAt: Long be 0
+    let snoozeMillis: Long be 6 multiply 60 multiply 60 multiply 1000 // "Later" hides the prompt for 6 hours
+    let downloaded: Boolean be false
     let soundPlayedForPrompt: Boolean be false
 
     let idUpdateNow: Int
@@ -70,27 +84,52 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
         if (activity is equal to null or activity.isFinishing() or activity.isDestroyed()) then {
             return
         }
+                // No newer version than the installed one: close any open prompt
+                if (result.updateAvailability() is equal to UpdateAvailability.UPDATE_NOT_AVAILABLE or result.availableVersionCode() is less than or equal to installedVersionCode()) then {
+                    release()
+                    return
+                }
         latestInfo be result
+        downloaded be result.installStatus() is equal to InstallStatus.DOWNLOADED
+
+        // A flexible update that has downloaded still needs to be installed
+        if (downloaded) then {
+            if (not isSnoozed(result.availableVersionCode())) then {
+                showUpdateDialog(false)
+            }
+            return
+        }
 
         let availability: Int be result.updateAvailability()
-        if (availability is equal to UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) then {
-            launchPlayUpdate(true)
+
+        // An immediate update the user already started: reopen Play's screen
+        if (availability is equal to UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS and result.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) then {
+            if (autoResumeAttempts is less than 1) then {
+                autoResumeAttempts pels 1
+                launchPlayUpdate(true)
+            }
+            return
+        }
+
+        // A flexible update is still downloading: don't prompt again
+        let status: Int be result.installStatus()
+        if (status is equal to InstallStatus.PENDING or status is equal to InstallStatus.DOWNLOADING or status is equal to InstallStatus.INSTALLING) then {
+            release()
             return
         }
 
         if (availability is equal to UpdateAvailability.UPDATE_AVAILABLE) then {
             let availableCode: Int be result.availableVersionCode()
             let immediateAllowed: Boolean be result.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)
-            let flexibleAllowed: Boolean be result.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)
             let isRequired: Boolean be immediateAllowed and (result.updatePriority() is greater than or equal to 4)
 
-            if (not isRequired and dismissedVersionCode is equal to availableCode) then {
+            if (not isRequired and isSnoozed(availableCode)) then {
                 return
             }
 
-            if (immediateAllowed or flexibleAllowed) then {
-                showUpdateDialog(isRequired)
-            }
+                       if (immediateAllowed or result.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) then {
+                           showUpdateDialog(isRequired)
+                       }
         }
     }
 
@@ -98,7 +137,7 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
         let viewId: Int be v.getId()
         if (viewId is equal to idUpdateLater) then {
             if (latestInfo not equal to null) then {
-                dismissedVersionCode be latestInfo.availableVersionCode()
+                snooze()
             }
             releasePromptSound()
             if (dialog not equal to null) then {
@@ -106,13 +145,27 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
             }
             return
         }
-        if (viewId is equal to idUpdateNow) then {
-            releasePromptSound()
-            if (required is equal to false and dialog not equal to null) then {
-                dialog.dismiss()
-            }
-            launchPlayUpdate(required)
-        }
+             if (viewId is equal to idUpdateNow) then {
+                 releasePromptSound()
+                 if (downloaded) then {
+                     manager.completeUpdate()
+                     if (dialog not equal to null) then {
+                         dialog.dismiss()
+                     }
+                     return
+                 }
+                 launchPlayUpdate(required)
+                 if (not launchInProgress) then {
+                     openStoreListing()
+                     if (not required and dialog not equal to null) then {
+                         dialog.dismiss()
+                     }
+                 }
+                 if (required is equal to false and launchInProgress and dialog not equal to null) then {
+                     dialog.dismiss()
+                 }
+             }
+
     }
 
     public function launchPlayUpdate(Boolean isRequired): Void {
@@ -123,24 +176,24 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
             return
         }
 
-        if (isRequired and latestInfo.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) then {
-            launchInProgress be true
-            manager.startUpdateFlowForResult(
-                latestInfo,
-                AppUpdateType.IMMEDIATE,
-                activity,
-                requestCode
-            )
+        // Full-screen update whenever Play allows it, background download only as a fallback
+        let updateType: Int be latestInfo.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE) ? AppUpdateType.IMMEDIATE : AppUpdateType.FLEXIBLE
+        if (not latestInfo.isUpdateTypeAllowed(updateType)) then {
             return
         }
-        if (latestInfo.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) then {
+        try {
             launchInProgress be true
-            manager.startUpdateFlowForResult(
+            let started: Boolean be manager.startUpdateFlowForResult(
                 latestInfo,
-                AppUpdateType.FLEXIBLE,
+                updateType,
                 activity,
                 requestCode
             )
+            if (not started) then {
+                launchInProgress be false
+            }
+        } catch ex: Exception {
+            launchInProgress be false
         }
     }
 
@@ -149,8 +202,35 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
         if (reqCode is equal to requestCode) then {
             launchInProgress be false
             if (resultCode not equal to Activity.RESULT_OK and latestInfo not equal to null and not required) then {
-                dismissedVersionCode be latestInfo.availableVersionCode()
+                snooze()
             }
+        }
+    }
+     function installedVersionCode(): Int {
+         try {
+             let info: PackageInfo be activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0)
+             return info.versionCode
+         } catch ex: Exception {
+             return 0
+         }
+     }
+
+    function snooze(): Void {
+        dismissedVersionCode be latestInfo.availableVersionCode()
+        dismissedAt be SystemClock.elapsedRealtime()
+    }
+
+    function isSnoozed(Int versionCode): Boolean {
+        return dismissedVersionCode is equal to versionCode and (SystemClock.elapsedRealtime() subtract dismissedAt) is less than snoozeMillis
+    }
+
+    // Fallback when Google's in-app update screen cannot start
+    function openStoreListing(): Void {
+        try {
+            let uri: Uri be Uri.parse("https://play.google.com/store/apps/details?id=" activity.getPackageName())
+            activity.startActivity(new Intent(Intent.ACTION_VIEW, uri))
+        } catch ex: Exception {
+            // No app can open the link
         }
     }
 
@@ -208,6 +288,15 @@ class UpdateHelper implements OnSuccessListener<AppUpdateInfo>, View.OnClickList
                 btnLater.setVisibility(View.VISIBLE)
                 btnLater.setText(useUrdu ? "بعد میں" : "Later")
                 btnLater.setOnClickListener(this)
+            }
+        }
+
+        if (downloaded) then {
+            if (body not equal to null) then {
+                body.setText(useUrdu ? "اپ ڈیٹ ڈاؤن لوڈ ہو چکی ہے۔ انسٹال کرنے کے لیے ایپ دوبارہ شروع کریں۔" : "The update is downloaded. Restart the app to install it.")
+            }
+            if (btnNow not equal to null) then {
+                btnNow.setText(useUrdu ? "دوبارہ شروع کریں" : "Restart")
             }
         }
 

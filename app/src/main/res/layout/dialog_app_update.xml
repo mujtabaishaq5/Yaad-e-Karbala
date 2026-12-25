@@ -11,6 +11,11 @@
     app:strokeColor="#D74141"
     app:strokeWidth="1.5dp">
 
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fadeScrollbars="false">
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -75,7 +80,8 @@
             android:id="@+id/btnUpdateNow"
             style="@style/Widget.Material3.Button"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="wrap_content"
+            android:minHeight="52dp"
             android:layout_marginBottom="8dp"
             android:text="ابھی اپ ڈیٹ کریں"
             android:textColor="#111111"
@@ -88,7 +94,8 @@
             android:id="@+id/btnUpdateLater"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"
-            android:layout_height="46dp"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:text="بعد میں"
             android:textColor="#D74141"
             app:cornerRadius="16dp"
@@ -96,4 +103,5 @@
             app:strokeWidth="1dp" />
 
     </LinearLayout>
+    </ScrollView>
 </com.google.android.material.card.MaterialCardView>

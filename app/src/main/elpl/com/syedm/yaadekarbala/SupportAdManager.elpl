@@ -3,12 +3,18 @@ package com.syedm.yaadekarbala
 use android.app.Activity
 use android.util.Log
 use android.widget.Toast
+use android.graphics.Color
+use android.view.Gravity
 use com.google.android.gms.ads.AdRequest
 use com.google.android.gms.ads.AdRequest$Builder
 use com.google.android.gms.ads.LoadAdError
 use com.google.android.gms.ads.MobileAds
 use com.google.android.gms.ads.OnUserEarnedRewardListener
 use com.google.android.gms.ads.rewarded.RewardItem
+use android.graphics.Typeface;
+use androidx.core.content.res.ResourcesCompat;
+use io.github.muddz.styleabletoast.StyleableToast
+use io.github.muddz.styleabletoast.StyleableToast$Builder
 use com.google.android.gms.ads.rewarded.RewardedAd
 use com.google.android.gms.ads.RequestConfiguration
 use com.google.android.gms.ads.RequestConfiguration$Builder
@@ -23,7 +29,7 @@ class SupportAdManager extends RewardedAdLoadCallback<RewardedAd> implements OnU
 
 
     // Google test Rewarded Ad unit ID (replace with your real ID before release)
-    let adUnitId: String be "ca-app-pub-3940256099942544/5224354917"
+    let adUnitId: String be "ca-app-pub-9478511849099963/5992959901"
 
     function SupportAdManager(Activity host): Void {
         activity be host
@@ -51,6 +57,8 @@ public function initAndPreload(): Void {
           let request: AdRequest be builder.build()
           RewardedAd.load(activity, adUnitId, request, this)
       }
+
+
 
 
       @override
@@ -90,15 +98,36 @@ public function initAndPreload(): Void {
         adToShow.show(activity, this)
     }
 
+    @override
+    public function onUserEarnedReward(RewardItem rewardItem): Void {
+        isShowing be false
+        if (activity not equal to null) then {
+             let builder: StyleableToast$Builder be new StyleableToast$Builder(activity)
+             builder.text("جزاک اللہ! Thank you for supporting یادِ کربلا")
+             builder.textBold()
+             builder.textColor(Color.parseColor("#FFFFFF"))
+             builder.font(R.font.english)
+             builder.textSize(14.0f)
 
-     @override
-     public function onUserEarnedReward(RewardItem rewardItem): Void {
-         isShowing be false
-         if (activity not equal to null) then {
-             Toast.makeText(activity, "جزاک اللہ! Thank you for supporting یادِ کربلا", Toast.LENGTH_LONG).show()
-         }
-         loadAd()
-     }
+             builder.backgroundColor(Color.parseColor("#111111"))
+             builder.solidBackground()
+
+             builder.stroke(2, Color.parseColor("#D62828"))
+
+             builder.iconStart(R.drawable.play)
+             builder.iconEnd(R.drawable.iteration)
+
+             builder.length(Toast.LENGTH_LONG)
+             builder.gravity(Gravity.BOTTOM)
+             builder.cornerRadius(12)
+             builder.show()
+
+
+
+        }
+        loadAd()
+    }
+
 
      public function onAdClosed(): Void {
          isShowing be false

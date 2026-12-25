@@ -1,0 +1,200 @@
+
+package com.syedm.yaadekarbala
+
+use android.app.AlarmManager
+use android.app.PendingIntent
+use android.appwidget.AppWidgetManager
+use android.appwidget.AppWidgetProvider
+use android.content.ComponentName
+use android.content.Context
+use android.content.Intent
+use android.content.SharedPreferences
+use android.os.SystemClock
+use android.widget.RemoteViews
+use java.lang.Math
+use java.text.SimpleDateFormat
+use java.util.Calendar
+use android.graphics.Color;
+use java.util.Date
+use java.util.Locale
+use java.util.TimeZone
+
+public class NamazWidget extends AppWidgetProvider {
+
+    let actionTick: String be "com.syedm.yaadekarbala.NAMAZ_TICK"
+
+    @override
+    public function onUpdate(Context context, AppWidgetManager mgr, Array<Int> ids): Void {
+        refreshAll(context)
+    }
+
+      @override
+      public function onReceive(Context context, Intent intent): Void {
+          super.onReceive(context, intent)
+          let action: String be intent.getAction()
+          let timeSet: String be "android.intent.action.TIME_SET"
+          let zoneChanged: String be "android.intent.action.TIMEZONE_CHANGED"
+
+          if (actionTick.equals(action)) then {
+              refreshAll(context)
+          }
+          if (timeSet.equals(action)) then {
+              refreshAll(context)
+          }
+          if (zoneChanged.equals(action)) then {
+              refreshAll(context)
+          }
+      }
+
+    public static function refreshAll(Context context): Void {
+        let mgr: AppWidgetManager be AppWidgetManager.getInstance(context)
+        let cn: ComponentName be new ComponentName(context, NamazWidget.class)
+        let ids: Array<Int> be mgr.getAppWidgetIds(cn)
+        let i: Int be 0
+        while (i is less than length(ids)) {
+            let widget: NamazWidget be new NamazWidget()
+            widget.draw(context, mgr, ids[i])
+            i pels 1
+        }
+    }
+
+    function draw(Context context, AppWidgetManager mgr, Int widgetId): Void {
+        let views: RemoteViews be new RemoteViews(context.getPackageName(), R.layout.widget_namaz)
+
+        let locate: Intent be new Intent(context, NamazLocationActivity.class)
+        locate.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        let flags: Int be PendingIntent.FLAG_UPDATE_CURRENT add PendingIntent.FLAG_IMMUTABLE
+        let locatePi: PendingIntent be PendingIntent.getActivity(context, 5001, locate, flags)
+        views.setOnClickPendingIntent(R.id.namazRoot, locatePi)
+
+        let prefs: SharedPreferences be context.getSharedPreferences("ydk_namaz_prefs", Context.MODE_PRIVATE)
+        if (not prefs.contains("lat")) then {
+            views.setTextViewText(R.id.tvNamazNext, "Tap to set location")
+            mgr.updateAppWidget(widgetId, views)
+            return
+        }
+        let lat: Double be prefs.getFloat("lat", 0.0f)
+        let lng: Double be prefs.getFloat("lng", 0.0f)
+
+        // Order: Fajr, Sunrise, Zuhr, Asr, Maghrib, Isha, Sunset
+        let today: Array<Double> be calculate(lat, lng, 0)
+        Array<Int> cells be [R.id.tvFajr, R.id.tvSunrise, R.id.tvZuhr, R.id.tvAsr, R.id.tvMaghrib, R.id.tvIsha]
+        Array<String> names be ["فجر Fajr", "طلوع Sunrise", "ظہر Zuhr", "عصر Asr", "مغرب Maghrib", "عشاء Isha"]
+        let format: SimpleDateFormat be new SimpleDateFormat("h:mm a", Locale.US)
+
+        let now: Long be System.currentTimeMillis()
+        let start: Double be dayStart(0)
+        let next: Int be -1
+        let nextAt: Double be 0.0
+        let i: Int be 0
+        while (i is less than 6) {
+            let at: Double be start add today[i] multiply 3600000.0
+            let shown: String be "--"
+            if (today[i] is greater than or equal to 0.0) then {
+                               shown be format.format(new Date(Math.round(at add 30000.0)))
+                // Sunrise is shown but is not a prayer
+                if (next is equal to -1 and i not equal to 1 and at is greater than now) then {
+                    next be i
+                    nextAt be at
+                }
+            }
+            views.setTextViewText(cells[i], names[i] " " shown)
+            views.setInt(cells[i], "setBackgroundResource", R.drawable.ydk_widget_panel)
+          views.setTextColor(cells[i], Color.parseColor("#FFFFF6E5"))
+
+            i pels 1
+        }
+
+        if (next is equal to -1) then {
+            let tomorrow: Array<Double> be calculate(lat, lng, 1)
+            next be 0
+            nextAt be dayStart(1) add tomorrow[0] multiply 3600000.0
+        }
+        views.setInt(cells[next], "setBackgroundResource", R.drawable.ydk_widget_gold)
+        views.setTextColor(cells[next], Color.parseColor("#FF1A0B0B"))
+        views.setTextViewText(R.id.tvNamazNext, names[next] " in")
+        let base: Double be SystemClock.elapsedRealtime() add nextAt subtract now
+        views.setChronometer(R.id.namazCountdown, (Long) base, null, true)
+
+        // Jafari midnight: halfway from sunset to the coming Fajr
+               if (today[4] is greater than or equal to 0.0) then {
+                   let after: Array<Double> be calculate(lat, lng, 1)
+                   let mid: Double be today[4] add (after[0] add 24.0 subtract today[4]) divide 2.0
+                   let midAt: Double be start add mid multiply 3600000.0
+                   views.setTextViewText(R.id.tvMidnight, "نصف شب Midnight  " format.format(new Date(Math.round(midAt add 30000.0))))
+               }
+        mgr.updateAppWidget(widgetId, views)
+
+        let tick: Intent be new Intent(context, NamazWidget.class)
+        tick.setAction(actionTick)
+        let tickPi: PendingIntent be PendingIntent.getBroadcast(context, 5002, tick, flags)
+        let alarms: AlarmManager be context.getSystemService(Context.ALARM_SERVICE)
+        alarms.set(AlarmManager.RTC, (Long) (nextAt add 1000.0), tickPi)
+    }
+
+    function dayStart(Int offset): Double {
+        let cal: Calendar be Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_MONTH, offset)
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.getTimeInMillis()
+    }
+
+    // Returns local clock hours; -1 means it cannot be calculated
+    function calculate(Double lat, Double lng, Int offset): Array<Double> {
+        let noonMillis: Double be dayStart(offset) add 43200000.0
+        let tz: Double be TimeZone.getDefault().getOffset((Long) noonMillis) divide 3600000.0
+        let d: Double be noonMillis divide 86400000.0 add 2440587.5 subtract 2451545.0
+
+        let g: Double be Math.toRadians(357.529 add 0.98560028 multiply d)
+        let q: Double be 280.459 add 0.98564736 multiply d
+        let l: Double be Math.toRadians(q add 1.915 multiply Math.sin(g) add 0.020 multiply Math.sin(2.0 multiply g))
+        let e: Double be Math.toRadians(23.439 subtract 0.00000036 multiply d)
+        let ra: Double be Math.toDegrees(Math.atan2(Math.cos(e) multiply Math.sin(l), Math.cos(l))) divide 15.0
+        let dec: Double be Math.asin(Math.sin(e) multiply Math.sin(l))
+        let eqt: Double be q divide 15.0 subtract ra
+        eqt be eqt subtract 24.0 multiply Math.floor(eqt divide 24.0 add 0.5)
+
+        let noon: Double be 12.0 add tz subtract lng divide 15.0 subtract eqt
+        let phi: Double be Math.toRadians(lat)
+
+        let horizon: Double be hourAngle(-0.833, phi, dec)
+        if (horizon is less than 0.0) then {
+            Array<Double> polar be [-1.0, -1.0, noon, -1.0, -1.0, -1.0, -1.0]
+            return polar
+        }
+        let sunrise: Double be noon subtract horizon
+        let sunset: Double be noon add horizon
+        let night: Double be 24.0 subtract 2.0 multiply horizon
+
+        let asrAlt: Double be Math.toDegrees(Math.atan(1.0 divide (1.0 add Math.tan(Math.abs(phi subtract dec)))))
+        let asr: Double be noon add hourAngle(asrAlt, phi, dec)
+
+        // Jafari: Fajr 16, Maghrib 4, Isha 14 degrees below horizon
+        let fajr: Double be noon subtract limited(hourAngle(-16.0, phi, dec), horizon, night, 16.0)
+        let maghrib: Double be noon add limited(hourAngle(-4.0, phi, dec), horizon, night, 4.0)
+        let isha: Double be noon add limited(hourAngle(-14.0, phi, dec), horizon, night, 14.0)
+
+        Array<Double> result be [fajr, sunrise, noon, asr, maghrib, isha, sunset]
+        return result
+    }
+
+    function hourAngle(Double altitude, Double phi, Double dec): Double {
+        let c: Double be (Math.sin(Math.toRadians(altitude)) subtract Math.sin(phi) multiply Math.sin(dec)) divide (Math.cos(phi) multiply Math.cos(dec))
+        if (c is greater than 1.0 or c is less than -1.0) then {
+            return -1.0
+        }
+        return Math.toDegrees(Math.acos(c)) divide 15.0
+    }
+
+    // High latitudes: cap twilight at (angle / 60) of the night
+    function limited(Double angleHours, Double horizon, Double night, Double angle): Double {
+        let cap: Double be horizon add night multiply angle divide 60.0
+        if (angleHours is less than 0.0 or angleHours is greater than cap) then {
+            return cap
+        }
+        return angleHours
+    }
+}

@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
 
     <application
         android:allowBackup="true"
@@ -19,7 +21,7 @@
 
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-9478511849099963~4155220935" />
 
 
         <service
@@ -40,6 +42,22 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/yaad_e_karbala_widget_info" />
         </receiver>
+
+
+
+        <!-- Inside <application> -->
+        <receiver android:name=".NamazWidget" android:exported="true" android:label="اوقاتِ نماز">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/namaz_widget_info" />
+        </receiver>
+
+        <activity android:name=".NamazLocationActivity" android:exported="false"
+            android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
 
         <activity

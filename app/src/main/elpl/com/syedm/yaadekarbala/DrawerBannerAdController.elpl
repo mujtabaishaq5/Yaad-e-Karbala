@@ -19,17 +19,53 @@ public class DrawerBannerAdController extends AdListener {
     let container: FrameLayout
     let divider: View
     let adView: AdView
-    let isLoaded: Boolean be false
-    let isLoading: Boolean be false
+
+
+        let isLoaded: Boolean be false
+        let isLoading: Boolean be false
+        let collapsed: Boolean be false
+        let headerView: View
+
 
     // Google test Banner unit ID (replace with your real drawer banner ID before release)
-    let bannerUnitId: String be "ca-app-pub-3940256099942544/6300978111"
+    let bannerUnitId: String be "ca-app-pub-9478511849099963/6454985173"
 
     public function DrawerBannerAdController(Activity host, FrameLayout adContainer, View adDivider) {
         activity be host
         container be adContainer
         divider be adDivider
     }
+
+        public function setUnitId(String unitId): Void {
+            if (unitId not equal to null and unitId.length() is greater than 0) then {
+                bannerUnitId be unitId
+            }
+        }
+
+        public function setHeaderView(View header): Void {
+            headerView be header
+        }
+
+        public function setCollapsed(Boolean value): Void {
+            collapsed be value
+            if (collapsed) then {
+                if (container not equal to null) then { container.setVisibility(View.GONE) }
+            } otherwise {
+                if (isLoaded) then {
+                    showSlot()
+                }
+            }
+        }
+
+        public function isCollapsed(): Boolean {
+            return collapsed
+        }
+
+        public function toggleCollapsed(): Boolean {
+            setCollapsed(not collapsed)
+            return collapsed
+        }
+
 
     public function ensureLoaded(): Void {
         if (activity is equal to null or container is equal to null) then {
@@ -98,15 +134,24 @@ public class DrawerBannerAdController extends AdListener {
         }
     }
 
-    function showSlot(): Void {
-        if (divider not equal to null) then { divider.setVisibility(View.VISIBLE) }
-        if (container not equal to null) then { container.setVisibility(View.VISIBLE) }
-    }
+     function showSlot(): Void {
+         if (divider not equal to null) then { divider.setVisibility(View.VISIBLE) }
+         if (headerView not equal to null) then { headerView.setVisibility(View.VISIBLE) }
+         if (container not equal to null) then {
+             if (collapsed) then {
+                 container.setVisibility(View.GONE)
+             } otherwise {
+                 container.setVisibility(View.VISIBLE)
+             }
+         }
+     }
 
-    function hideSlot(): Void {
-        if (divider not equal to null) then { divider.setVisibility(View.GONE) }
-        if (container not equal to null) then { container.setVisibility(View.GONE) }
-    }
+     function hideSlot(): Void {
+         if (divider not equal to null) then { divider.setVisibility(View.GONE) }
+         if (headerView not equal to null) then { headerView.setVisibility(View.GONE) }
+         if (container not equal to null) then { container.setVisibility(View.GONE) }
+     }
+
 
     public function onHostPause(): Void {
         if (adView not equal to null) then { adView.pause() }
@@ -129,5 +174,6 @@ public class DrawerBannerAdController extends AdListener {
             container.removeAllViews()
         }
         activity be null
+        headerView be null
     }
 }

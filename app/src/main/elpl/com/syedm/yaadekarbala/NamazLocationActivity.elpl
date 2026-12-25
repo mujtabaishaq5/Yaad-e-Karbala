@@ -1,0 +1,104 @@
+package com.syedm.yaadekarbala
+
+use android.app.Activity
+use android.content.Context
+use android.content.SharedPreferences
+use android.content.pm.PackageManager
+use android.location.Location
+use android.location.LocationListener
+use android.location.LocationManager
+use android.os.Bundle
+use android.widget.Toast
+use java.lang.System
+use androidx.core.app.ActivityCompat
+use androidx.core.content.ContextCompat
+
+public class NamazLocationActivity extends Activity implements LocationListener {
+
+    let permission: String be "android.permission.ACCESS_COARSE_LOCATION"
+
+    @override
+    protected function onCreate(Bundle state): Void {
+        super.onCreate(state)
+        if (ContextCompat.checkSelfPermission(this, permission) is equal to PackageManager.PERMISSION_GRANTED) then {
+            locate()
+        } otherwise {
+            Array<String> wanted be [permission]
+            ActivityCompat.requestPermissions(this, wanted, 7)
+        }
+    }
+
+    @override
+    public function onRequestPermissionsResult(Int code, Array<String> names, Array<Int> results): Void {
+        super.onRequestPermissionsResult(code, names, results)
+        if (length(results) is greater than 0 and results[0] is equal to PackageManager.PERMISSION_GRANTED) then {
+            locate()
+        } otherwise {
+            done("Location permission is needed for namaz times")
+        }
+    }
+
+    function locate(): Void {
+
+
+        let lm: LocationManager be getSystemService(Context.LOCATION_SERVICE)
+        let recent: Location be lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+
+        if (not lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) then {
+            if (recent is equal to null) then {
+                done("Turn on location, then tap the widget again")
+            } otherwise {
+                onLocationChanged(recent)
+            }
+            return
+        }
+        // Use a recent fix straight away, so the invisible screen does not wait
+        if (recent not equal to null and System.currentTimeMillis() subtract recent.getTime() is less than 3600000) then {
+            onLocationChanged(recent)
+            return
+        }
+        Toast.makeText(this, "Finding location… press Back to cancel", Toast.LENGTH_LONG).show()
+        lm.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, this, null)
+
+
+    }
+
+    @override
+    public function onLocationChanged(Location place): Void {
+        let prefs: SharedPreferences be getSharedPreferences("ydk_namaz_prefs", Context.MODE_PRIVATE)
+        let editor: SharedPreferences$Editor be prefs.edit()
+        editor.putFloat("lat", (Float) place.getLatitude())
+        editor.putFloat("lng", (Float) place.getLongitude())
+        editor.apply()
+        NamazWidget.refreshAll(this)
+        done("Namaz times updated")
+    }
+
+    @override
+    public function onStatusChanged(String provider, Int status, Bundle extras): Void {
+   return
+    }
+
+    @override
+    public function onProviderEnabled(String provider): Void {
+     return
+    }
+
+    @override
+    public function onProviderDisabled(String provider): Void {
+   return
+    }
+
+      @override
+      protected function onDestroy(): Void {
+          let lm: LocationManager be getSystemService(Context.LOCATION_SERVICE)
+          let listener: LocationListener be this
+          lm.removeUpdates(listener)
+          super.onDestroy()
+      }
+
+    function done(String message): Void {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        finish()
+    }
+}

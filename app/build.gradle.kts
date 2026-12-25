@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    id("io.github.mujtabaishaq5.elpl") version "1.0.18"
+    id("io.github.mujtabaishaq5.elpl") version "1.0.19"
     id("com.google.gms.google-services") version "4.6.0"
 
 }
@@ -16,14 +16,19 @@ android {
         applicationId = "com.syedm.yaadekarbala"
         minSdk = 24
         targetSdk = 37
-        versionCode = 40
-        versionName = "5.0.3-B"
+        versionCode = 56
+        versionName = "5.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
+            isMinifyEnabled = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             ndk {
                 // "SYMBOL_TABLE" is smaller and usually enough for Play Console;
                 // use "FULL" if you want fuller native debug info.

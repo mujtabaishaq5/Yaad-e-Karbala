@@ -17,6 +17,8 @@ use com.github.barteksc.pdfviewer.PDFView
 use com.github.barteksc.pdfviewer.listener.OnPageChangeListener
 use com.github.barteksc.pdfviewer.link.DefaultLinkHandler
 use com.github.barteksc.pdfviewer.util.FitPolicy
+use android.content.DialogInterface
+use android.content.DialogInterface.OnDismissListener
 use android.content.ActivityNotFoundException
 use android.app.Dialog
 use android.widget.Toast
@@ -24,6 +26,7 @@ use android.util.Log
 use android.util.TypedValue
 use android.view.MotionEvent
 use java.lang.Math
+use java.lang.Exception
 use android.graphics.Color
 use android.graphics.drawable.ColorDrawable
 use android.view.Gravity
@@ -32,7 +35,7 @@ use android.view.WindowManager
 use android.content.Intent
 use android.net.Uri
 
-public class MainActivity extends AppCompatActivity implements View.OnClickListener, Slider.OnChangeListener, OnPageChangeListener {
+public class MainActivity extends AppCompatActivity implements View.OnClickListener, Slider.OnChangeListener, OnPageChangeListener, OnDismissListener {
 
     let pdfView: PDFView
     let pageRenderer: PageNumberRenderer
@@ -46,12 +49,22 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     let btnBookmark: ImageButton
     let btnMore: ImageButton
     let guideController: GuideController
-    let moreDialog: Dialog
+
+
+
+     let dismissingMoreDialog: Boolean be false
 
     let bookmarksController: BookmarksDrawerController
 
     let donationBilling: DonationBillingManager
     let supportAdManager: SupportAdManager
+
+        let moreDialog: Dialog
+
+
+        let menuAdToggleBtn: MaterialButton
+        let menuAdUnitId: String be "ca-app-pub-9478511849099963/3017694236"
+
 
 
 
@@ -60,7 +73,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     let lowVisionLevel: Int be 0
     let prefLowVisionMode: String be "low_vision_mode"
     let prefLowVisionLevel: String be "low_vision_level"
-    let prefGuideShown: String be "guide_v5_shown"
+    let prefGuideShown: String be "guide_v5_1_shown"
 
 
 
@@ -69,7 +82,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     let topBarSwipeTracking: Boolean be false
     let topBarSwipeTriggered: Boolean be false
 
+
     let update: UpdateHelper
+
+    let menuBannerController: DrawerBannerAdController
+    let menuBannerCollapsed: Boolean be false
+
 
     let currentPage: Int be 0
     let totalPages: Int be 84
@@ -95,13 +113,14 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         super.onCreate(savedInstanceState)
         // First run: send the user through onboarding before the reader.
                 let startupPrefs: SharedPreferences be getSharedPreferences("ydk_prefs", Context.MODE_PRIVATE)
-                let onboardingDone: Boolean be startupPrefs.getBoolean("onboarding_v5_done", false)
+                let onboardingDone: Boolean be startupPrefs.getBoolean("onboarding_v5_1_done", false)
                 if (onboardingDone is equal to false) then {
                     let onboardingIntent: Intent be new Intent(this, OnBoardingActivity.class)
                     startActivity(onboardingIntent)
                     finish()
                     return
                 }
+
 
         EdgeToEdge.enable(this)
         setContentView(R.layout.activity_main)
@@ -139,15 +158,15 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
              applyLowVisionMode()
 
              setupElplFirstLaunchPromo()
-             openReader("ydk.pdf", getSavedLastPage())
-
-             let intent: Intent be getIntent()
-             if (intent not equal to null) then {
-                 let widgetPage: Int be intent.getIntExtra(extraTargetPage, -1)
-                 if (widgetPage is greater than or equal to 0) then {
-                     pendingWidgetPage be widgetPage
-                 }
-             }
+           let startPage: Int be getSavedLastPage()
+           let intent: Intent be getIntent()
+           if (savedInstanceState is equal to null and intent not equal to null) then {
+               let widgetPage: Int be intent.getIntExtra(extraTargetPage, -1)
+               if (widgetPage is greater than or equal to 0) then {
+                   startPage be widgetPage
+               }
+           }
+           openReader("ydk.pdf", startPage)
 
 
 bookmarksController be new BookmarksDrawerController(this, totalPages)
@@ -175,9 +194,11 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
         update.checkForUpdates()
 
 
+
+
     }
 
-    @override
+     @override
      protected function onResume(): Void {
          super.onResume()
          if (update not equal to null) then {
@@ -186,15 +207,22 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
          if (bookmarksController not equal to null) then {
              bookmarksController.resumeBanner()
          }
+         if (menuBannerController not equal to null) then {
+             menuBannerController.onHostResume()
+         }
      }
 
      @override
      protected function onPause(): Void {
+         if (menuBannerController not equal to null) then {
+             menuBannerController.onHostPause()
+         }
          if (bookmarksController not equal to null) then {
              bookmarksController.pauseBanner()
          }
          super.onPause()
      }
+
 
     function isTouchOnTopBar(MotionEvent ev): Boolean {
         if (topBar is equal to null or ev is equal to null) then {
@@ -408,7 +436,7 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
     public function onValueChange(Slider slider, Float value, Boolean fromUser): Void {
         if (fromUser) then {
             let rawPage be (Int) value
-            let pageIndex be rawPage subtract 1
+            let pageIndex: Int be rawPage subtract 1
             if (pageIndex is greater than or equal to 0 and pageIndex is less than totalPages) then {
                 pdfView.jumpTo(pageIndex, true)
                 onPageChanged(pageIndex, totalPages)
@@ -457,7 +485,29 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
         let dialog: Dialog be new Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.sheet_more_options)
+          dialog.setOnDismissListener(this)
         moreDialog be dialog
+
+           let adDivider: View be dialog.findViewById(R.id.menuAdDivider)
+           let adHeader: View be dialog.findViewById(R.id.menuAdHeader)
+           let adContainer: FrameLayout be dialog.findViewById(R.id.menuAdContainer)
+           let btnToggleAd: MaterialButton be dialog.findViewById(R.id.btnToggleMenuAd)
+           menuAdToggleBtn be btnToggleAd
+
+           if (adContainer not equal to null) then {
+               let ctrl: DrawerBannerAdController be new DrawerBannerAdController(this, adContainer, adDivider)
+               ctrl.setUnitId(menuAdUnitId)
+               ctrl.setHeaderView(adHeader)
+               ctrl.setCollapsed(menuBannerCollapsed)
+               ctrl.ensureLoaded()
+               menuBannerController be ctrl
+           }
+           if (btnToggleAd not equal to null) then {
+               syncMenuAdToggleLabel()
+               btnToggleAd.setOnClickListener(this)
+           }
+
+
 
         let btnDonate: MaterialButton be dialog.findViewById(R.id.btnActionDonate)
         if (btnDonate not equal to null) then { btnDonate.setOnClickListener(this) }
@@ -543,11 +593,48 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
         dialog.show()
     }
 
-    function dismissMoreDialog(): Void {
-        if (moreDialog not equal to null) then {
-            moreDialog.dismiss()
+    function syncMenuAdToggleLabel(): Void {
+        if (menuAdToggleBtn not equal to null) then {
+            if (menuBannerCollapsed) then {
+                menuAdToggleBtn.setText("Show")
+            } otherwise {
+                menuAdToggleBtn.setText("Hide")
+            }
         }
     }
+
+    @override
+      public function onDismiss(DialogInterface di): Void {
+          dismissMoreDialog()
+      }
+
+      function dismissMoreDialog(): Void {
+          if (dismissingMoreDialog) then {
+              return
+          }
+          dismissingMoreDialog be true
+
+          if (menuBannerController not equal to null) then {
+              menuBannerController.release()
+              menuBannerController be null
+          }
+          menuAdToggleBtn be null
+
+          let dlg: Dialog be moreDialog
+          moreDialog be null
+          if (dlg not equal to null) then {
+              try {
+                  if (dlg.isShowing()) then {
+                      dlg.dismiss()
+                  }
+              } catch ex: Exception {
+                  // Ignore teardown errors
+              }
+          }
+
+          dismissingMoreDialog be false
+      }
+
 
     @override
     public function onClick(View v): Void {
@@ -559,6 +646,7 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
         let actionDonateId: Int be R.id.btnActionDonate
 
         let actionWatchAdId: Int be R.id.btnActionWatchAd
+        let toggleMenuAdId: Int be R.id.btnToggleMenuAd
 
 
 
@@ -608,6 +696,13 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
                 bookmarksController.close()
             case closedrawerId =>
                 bookmarksController.close()
+            case toggleMenuAdId =>
+                 menuBannerCollapsed be not menuBannerCollapsed
+              if (menuBannerController not equal to null) then {
+                    menuBannerController.setCollapsed(menuBannerCollapsed)
+                    }
+              syncMenuAdToggleLabel()
+
             case actionDonateId =>
                 dismissMoreDialog()
                 if (donationBilling not equal to null) then {
@@ -666,13 +761,14 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
         }
     }
 
-        @override
-        protected function onActivityResult(Int requestCode, Int resultCode, Intent data): Void {
-            super.onActivityResult(requestCode, resultCode, data)
-            if (update not equal to null) then {
-                update.onActivityResult(requestCode, resultCode)
-            }
-        }
+         @override
+         protected function onActivityResult(Int requestCode, Int resultCode, Intent data): Void {
+             super.onActivityResult(requestCode, resultCode, data)
+             if (update not equal to null) then {
+                 update.onActivityResult(requestCode, resultCode)
+             }
+         }
+
 
 
       @override
@@ -689,6 +785,12 @@ bookmarksController.setLowVision(lowVisionMode, lowVisionLevel)
           if (supportAdManager not equal to null) then {
               supportAdManager.release()
           }
+
+                  if (menuBannerController not equal to null) then {
+                      menuBannerController.release()
+                      menuBannerController be null
+                  }
+
           super.onDestroy()
       }
 

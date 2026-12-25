@@ -63,7 +63,7 @@ public class DonationBillingManager implements PurchasesUpdatedListener, Billing
         let dialog: MaterialAlertDialogBuilder be new MaterialAlertDialogBuilder(this.activity)
         dialog.setTitle("Support یادِ کربلا ❤️")
         dialog.setMessage(
-            "Your optional donation helps keep یادِ کربلا free, ad-free, and continuously improved with better reading tools and accessibility features. JazakAllah Khair for your kindness!"
+            "Your optional donation helps keep یادِ کربلا free, and continuously improved with better reading tools and accessibility features. JazakAllah Khair for your kindness!"
         )
         dialog.setPositiveButton("Pay", this)
         dialog.setNegativeButton("Not Now", null)

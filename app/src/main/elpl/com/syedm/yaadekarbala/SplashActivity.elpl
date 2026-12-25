@@ -150,7 +150,7 @@ class SplashActivity extends AppCompatActivity implements Runnable {
      isFinishingNav be true
 
      let prefs: SharedPreferences be getSharedPreferences("ydk_prefs", Context.MODE_PRIVATE)
-     let done: Boolean be prefs.getBoolean("onboarding_v5_done", false)
+     let done: Boolean be prefs.getBoolean("onboarding_v5_1_done", false)
 
      let intent: Intent be null
      if (done is equal to false) then {

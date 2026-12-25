@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/namazRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/ydk_namaz_bg"
+    android:layoutDirection="ltr"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="اوقاتِ نماز" android:textColor="#E9C46A" android:textSize="20sp" android:textStyle="bold" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/ydk_badge_beta"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="1dp"
+            android:paddingBottom="1dp"
+            android:text="BETA"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+        <TextView android:id="@+id/tvNamazNext" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#BFE3D8" android:textSize="12sp" android:layout_marginEnd="6dp" />
+        <Chronometer android:id="@+id/namazCountdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:countDown="true" android:textColor="#FFF6E5" android:textSize="18sp" android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+        <TextView android:id="@+id/tvFajr" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:gravity="center" android:textColor="#FFF6E5" android:textSize="12sp" android:textStyle="bold" android:maxLines="2" android:background="@drawable/ydk_widget_panel" />
+        <TextView android:id="@+id/tvSunrise" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:gravity="center" android:textColor="#FFF6E5" android:textSize="12sp" android:textStyle="bold" android:maxLines="2" android:background="@drawable/ydk_widget_panel" />
+        <TextView android:id="@+id/tvZuhr" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:gravity="center" android:textColor="#FFF6E5" android:textSize="12sp" android:textStyle="bold" android:maxLines="2" android:background="@drawable/ydk_widget_panel" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+        <TextView android:id="@+id/tvAsr" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:gravity="center" android:textColor="#FFF6E5" android:textSize="12sp" android:textStyle="bold" android:maxLines="2" android:background="@drawable/ydk_widget_panel" />
+        <TextView android:id="@+id/tvMaghrib" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:gravity="center" android:textColor="#FFF6E5" android:textSize="12sp" android:textStyle="bold" android:maxLines="2" android:background="@drawable/ydk_widget_panel" />
+        <TextView android:id="@+id/tvIsha" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:gravity="center" android:textColor="#FFF6E5" android:textSize="12sp" android:textStyle="bold" android:maxLines="2" android:background="@drawable/ydk_widget_panel" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/tvMidnight" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:textColor="#BFE3D8" android:textSize="11sp" />
+</LinearLayout>

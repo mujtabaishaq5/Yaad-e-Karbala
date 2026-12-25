@@ -25,7 +25,7 @@ class OnBoardingActivity extends AppCompatActivity implements View.OnClickListen
 
     let PREFS: String be "ydk_prefs"
     let READER_PREFS: String be "ydk_reader_prefs"
-    let KEY_DONE: String be "onboarding_v5_done"
+    let KEY_DONE: String be "onboarding_v5_1_done"
     let KEY_LV_MODE: String be "low_vision_mode"
     let KEY_LV_LEVEL: String be "low_vision_level"
     let TOTAL_STEPS: Int be 4

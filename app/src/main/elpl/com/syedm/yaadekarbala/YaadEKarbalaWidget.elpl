@@ -7,12 +7,17 @@ use android.content.ComponentName
 use android.content.Context
 use android.content.Intent
 use android.content.SharedPreferences
+use android.view.View
 use android.widget.RemoteViews
 
 public class YaadEKarbalaWidget extends AppWidgetProvider {
 
     let prefsName: String be "ydk_reader_prefs"
     let totalPages: Int be 84
+    let indexPage: Int be 4
+    let actionPrev: String be "com.syedm.yaadekarbala.WIDGET_PREV"
+    let actionNext: String be "com.syedm.yaadekarbala.WIDGET_NEXT"
+    let posKey: String be "widget_saved_pos_"
 
     @override
     public function onUpdate(Context context, AppWidgetManager appWidgetManager, Array<Int> appWidgetIds): Void {
@@ -25,31 +30,114 @@ public class YaadEKarbalaWidget extends AppWidgetProvider {
         }
     }
 
+    // The arrows on the widget arrive here
+    @override
+    public function onReceive(Context context, Intent intent): Void {
+        super.onReceive(context, intent)
+        let action: String be intent.getAction()
+        let step: Int be 0
+        if (actionNext.equals(action)) then {
+            step be 1
+        }
+        if (actionPrev.equals(action)) then {
+            step be -1
+        }
+        if (step is equal to 0) then {
+            return
+        }
+
+        let widgetId: Int be intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
+        let prefs: SharedPreferences be context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        let count: Int be countBookmarks(prefs)
+        if (widgetId is equal to 0 or count is equal to 0) then {
+            return
+        }
+
+        let pos: Int be prefs.getInt(posKey widgetId, 0) add step
+        if (pos is greater than or equal to count) then {
+            pos be 0
+        }
+        if (pos is less than 0) then {
+            pos be count subtract 1
+        }
+        let editor: SharedPreferences.Editor be prefs.edit()
+        editor.putInt(posKey widgetId, pos)
+        editor.apply()
+        updateOneWidget(context, AppWidgetManager.getInstance(context), widgetId)
+    }
+
     private function updateOneWidget(Context context, AppWidgetManager mgr, Int widgetId): Void {
         let prefs: SharedPreferences be context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-        let savedPageIdx: Int be prefs.getInt("last_page", 0)
-        if (savedPageIdx is less than 0) then {
-            savedPageIdx be 0
+        let lastPage: Int be prefs.getInt("last_page", 0)
+        if (lastPage is less than 0) then {
+            lastPage be 0
         }
-        let humanPage: Int be savedPageIdx add 1
-
-        let bookmarksCount: Int be countBookmarks(prefs)
+        let humanPage: Int be lastPage add 1
 
         let views: RemoteViews be new RemoteViews(context.getPackageName(), R.layout.widget_yaad_e_karbala)
-        views.setTextViewText(R.id.tvWidgetPage, "PAGE " humanPage)
-        views.setTextViewText(R.id.tvWidgetBookmarks, bookmarksCount " SAVED")
+        views.setTextViewText(R.id.tvWidgetPage, "Page " humanPage " of " totalPages)
+        views.setProgressBar(R.id.widgetProgress, totalPages, humanPage, false)
 
-        let intent: Intent be new Intent(context, MainActivity.class)
-        intent.putExtra("target_page", savedPageIdx)
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK add Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        let resume: PendingIntent be openPage(context, lastPage, widgetId multiply 10 add 1)
+        views.setOnClickPendingIntent(R.id.widgetRoot, resume)
+        views.setOnClickPendingIntent(R.id.btnWidgetOpen, resume)
+        views.setOnClickPendingIntent(R.id.btnWidgetIndex, openPage(context, indexPage, widgetId multiply 10 add 2))
 
-        let flags: Int be PendingIntent.FLAG_UPDATE_CURRENT add PendingIntent.FLAG_IMMUTABLE
-        let pendingIntent: PendingIntent be PendingIntent.getActivity(context, widgetId, intent, flags)
-
-        views.setOnClickPendingIntent(R.id.widgetRoot, pendingIntent)
-        views.setOnClickPendingIntent(R.id.btnWidgetOpen, pendingIntent)
+        let count: Int be countBookmarks(prefs)
+        if (count is equal to 0) then {
+            views.setTextViewText(R.id.tvWidgetSaved, "★ Star a page to keep it here")
+            views.setViewVisibility(R.id.btnWidgetPrev, View.GONE)
+            views.setViewVisibility(R.id.btnWidgetNext, View.GONE)
+            views.setOnClickPendingIntent(R.id.tvWidgetSaved, resume)
+        } otherwise {
+            let pos: Int be prefs.getInt(posKey widgetId, 0)
+            if (pos is greater than or equal to count) then {
+                pos be 0
+            }
+            let savedPage: Int be savedPageAt(prefs, pos)
+            let shownPage: Int be savedPage add 1
+            let shownPos: Int be pos add 1
+            views.setTextViewText(R.id.tvWidgetSaved, "★ Open page " shownPage "  (" shownPos "/" count ")")
+            views.setViewVisibility(R.id.btnWidgetPrev, View.VISIBLE)
+            views.setViewVisibility(R.id.btnWidgetNext, View.VISIBLE)
+            views.setOnClickPendingIntent(R.id.tvWidgetSaved, openPage(context, savedPage, widgetId multiply 10 add 3))
+            views.setOnClickPendingIntent(R.id.btnWidgetPrev, arrow(context, actionPrev, widgetId))
+            views.setOnClickPendingIntent(R.id.btnWidgetNext, arrow(context, actionNext, widgetId))
+        }
 
         mgr.updateAppWidget(widgetId, views)
+    }
+
+    // Each button needs its own request code, or the page numbers overwrite each other
+    private function openPage(Context context, Int page, Int code): PendingIntent {
+        let intent: Intent be new Intent(context, MainActivity.class)
+        intent.putExtra("target_page", page)
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK add Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        let flags: Int be PendingIntent.FLAG_UPDATE_CURRENT add PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getActivity(context, code, intent, flags)
+    }
+
+    private function arrow(Context context, String action, Int widgetId): PendingIntent {
+        let intent: Intent be new Intent(context, YaadEKarbalaWidget.class)
+        intent.setAction(action)
+        intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+        let flags: Int be PendingIntent.FLAG_UPDATE_CURRENT add PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(context, widgetId, intent, flags)
+    }
+
+    private function savedPageAt(SharedPreferences prefs, Int position): Int {
+        let seen: Int be 0
+        let p: Int be 0
+        while (p is less than totalPages) {
+            if (prefs.getBoolean("bookmark_" p, false)) then {
+                if (seen is equal to position) then {
+                    return p
+                }
+                seen pels 1
+            }
+            p pels 1
+        }
+        return 0
     }
 
     private function countBookmarks(SharedPreferences prefs): Int {
